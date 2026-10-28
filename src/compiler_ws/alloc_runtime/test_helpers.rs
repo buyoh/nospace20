@@ -136,3 +136,84 @@ pub fn assert_prologue_state(
         );
     }
 }
+
+/// 式の途中の return を模して、プロローグ → 中間値と戻り値を積む → エピローグ → 同じサイズの再確保を実行するヘルパー
+///
+/// スタックは `[STACK_SENTINEL, old_LHB, v_1, ..., v_d, rv]` の状態で
+/// `generate_function_epilogue(d)` を実行する（`v_i` = `i`、d = `values_below_return`）。
+/// 確保したフレームの先頭を `heap[slot_addr(0)]`、エピローグ後に同じサイズで再確保した
+/// ポインタを `heap[slot_addr(1)]` に保存する。
+pub fn run_prologue_epilogue(
+    runtime: &dyn AllocRuntime,
+    local_heap_size: i64,
+    values_below_return: usize,
+    return_value: i64,
+) -> crate::whitespace::WhitespaceVM {
+    use crate::compiler_ws::instruction::Instruction;
+    use crate::compiler_ws::label::reserved_labels;
+    use crate::compiler_ws::memory::heap_layout;
+    use crate::compiler_ws::program::WsProgram;
+    use crate::compiler_ws::types::WsNumber;
+    use crate::whitespace::{StepResult, WhitespaceVM};
+
+    let mut prog = WsProgram::new();
+    prog.append(runtime.generate_memory_init(2));
+    prog.push(Instruction::Push(WsNumber(STACK_SENTINEL)));
+    prog.append(runtime.generate_function_prologue(local_heap_size, &[]));
+    // heap[slot_addr(0)] = フレームの先頭
+    prog.extend([
+        Instruction::Push(WsNumber(slot_addr(0))),
+        Instruction::Push(WsNumber(heap_layout::LOCAL_HEAP_BEGIN)),
+        Instruction::Retrieve,
+        Instruction::Store,
+    ]);
+    for i in 1..=values_below_return {
+        let v = i64::try_from(i).unwrap();
+        prog.push(Instruction::Push(WsNumber(v)));
+    }
+    prog.push(Instruction::Push(WsNumber(return_value)));
+    prog.append(runtime.generate_function_epilogue(values_below_return));
+    // heap[slot_addr(1)] = 同じサイズで再確保したポインタ
+    prog.extend([
+        Instruction::Push(WsNumber(local_heap_size)),
+        Instruction::Call(reserved_labels::RT_ALLOC),
+        Instruction::Push(WsNumber(slot_addr(1))),
+        Instruction::Swap,
+        Instruction::Store,
+    ]);
+    prog.push(Instruction::Exit);
+    prog.append(runtime.generate_subroutines());
+
+    let mut vm = WhitespaceVM::from_instructions(prog.into_instructions()).unwrap();
+    let result = vm.run(10000);
+    assert!(
+        matches!(result, StepResult::Complete),
+        "VM should exit normally, got: {:?}",
+        result
+    );
+    vm
+}
+
+/// `run_prologue_epilogue` の実行後の状態を検証する
+///
+/// - スタックが `[STACK_SENTINEL, rv]` だけになっていること（old_LHB・中間値が残っていない）
+/// - `heap[LHB]` が `old_LHB`（= GLOBAL_PTR）に戻っていること
+/// - フレームが解放され、同じサイズの再確保で同じアドレスが返ること
+pub fn assert_epilogue_state(vm: &crate::whitespace::WhitespaceVM, return_value: i64) {
+    use crate::compiler_ws::memory::heap_layout;
+
+    assert_eq!(vm.data_stack(), &[STACK_SENTINEL, return_value]);
+    let heap = vm.heap();
+    assert_eq!(
+        heap.get(&heap_layout::LOCAL_HEAP_BEGIN).copied(),
+        Some(heap_layout::GLOBAL_PTR),
+        "LOCAL_HEAP_BEGIN should be restored to old_LHB"
+    );
+    let frame = heap.get(&slot_addr(0)).copied();
+    assert!(frame.is_some());
+    assert_eq!(
+        heap.get(&slot_addr(1)).copied(),
+        frame,
+        "the freed frame should be reused by the next allocation of the same size"
+    );
+}

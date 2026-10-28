@@ -155,25 +155,6 @@ fn discard_values_in_loop(ctx: &CodeGenContext) -> WsProgram {
     prog
 }
 
-/// スタックトップの戻り値を残したまま、その下に積まれた式の中間値を捨てる（return 用）
-///
-/// バグ: `100 + { if: c { return: 5; }; 7; }` のように式の途中で return すると、スタックが
-/// `[old_LHB, 100, 5]` のまま Swap してエピローグに渡し、`100` を `old_LHB` として
-/// `LOCAL_HEAP_BEGIN` に書き戻していた（以降のローカル変数アクセス・フレーム解放が壊れる）。
-/// 解決策: コード生成時に中間値の個数 d を数え（`CodeGenContext::with_pending_values`）、
-/// 戻り値の評価後に `Slide(d)` を 1 命令出して `[old_LHB, rv]` に戻す。
-/// d = 0 の通常のケースでは何も出力しない。
-fn discard_values_below_return_value(ctx: &CodeGenContext) -> WsProgram {
-    let mut prog = WsProgram::new();
-    let count = ctx.pending_stack_values();
-    if count > 0 {
-        // 中間値の個数は式の入れ子の深さで、i64 に収まる
-        let count = i64::try_from(count).expect("pending stack values fit in i64");
-        prog.push(Instruction::Slide(WsNumber(count)));
-    }
-    prog
-}
-
 /// while 文のコード生成
 ///
 /// 式版との差異: ループ終了後に Push(0) しない（値を返す必要がない）
@@ -319,6 +300,13 @@ fn generate_for_statement(
 }
 
 /// return 文のコード生成
+///
+/// バグ: `100 + { if: c { return: 5; }; 7; }` のように式の途中で return すると、スタックが
+/// `[old_LHB, 100, 5]` のまま Swap してエピローグに渡し、`100` を `old_LHB` として
+/// `LOCAL_HEAP_BEGIN` に書き戻していた（以降のローカル変数アクセス・フレーム解放が壊れる）。
+/// 解決策: コード生成時に中間値の個数 d を数え（`CodeGenContext::with_pending_values`）、
+/// d をエピローグに渡す。エピローグは `old_LHB` を深さ d + 3 から Copy で読み、
+/// 最後に `Slide(d + 1)` で戻り値だけを残す。
 fn generate_return(
     ctx: &mut CodeGenContext,
     expr: &crate::semantic_analyzer::LocatedExecExpression,
@@ -330,15 +318,12 @@ fn generate_return(
     // 返り値を評価
     prog.append(expression::generate_expression(ctx, expr)?);
 
-    // 式の途中の return: [old_LHB, v_1..v_d, rv] -> [old_LHB, rv]
-    prog.append(discard_values_below_return_value(ctx));
-
-    // Fix B: deallocateの前にswapを挿入
-    // stack: [old_LHB, return_value] -> [return_value, old_LHB]
-    prog.push(Instruction::Swap);
-
     // ローカル変数領域解放（AllocRuntime 経由）
-    prog.append(ctx.alloc_runtime().generate_function_epilogue());
+    // stack: [old_LHB, v_1..v_d, rv] -> [rv]（d は式の途中の return で積まれている中間値の個数）
+    prog.append(
+        ctx.alloc_runtime()
+            .generate_function_epilogue(ctx.pending_stack_values()),
+    );
 
     // 関数から戻る
     prog.push(Instruction::Return);
@@ -354,15 +339,12 @@ fn generate_void_return(ctx: &mut CodeGenContext) -> Result<WsProgram, CompileEr
     // デフォルト返却値 0
     prog.push(Instruction::Push(WsNumber(0)));
 
-    // 式の途中の return: [old_LHB, v_1..v_d, 0] -> [old_LHB, 0]
-    prog.append(discard_values_below_return_value(ctx));
-
-    // Fix B: deallocateの前にswapを挿入
-    // stack: [old_LHB, return_value] -> [return_value, old_LHB]
-    prog.push(Instruction::Swap);
-
     // ローカル変数領域解放（AllocRuntime 経由）
-    prog.append(ctx.alloc_runtime().generate_function_epilogue());
+    // stack: [old_LHB, v_1..v_d, 0] -> [0]
+    prog.append(
+        ctx.alloc_runtime()
+            .generate_function_epilogue(ctx.pending_stack_values()),
+    );
 
     // 関数から戻る
     prog.push(Instruction::Return);
@@ -421,8 +403,9 @@ fn generate_function_definition(
     }
 
     // デフォルト return（値 0）
-    prog.append(local_ctx.alloc_runtime().generate_function_epilogue());
+    // stack: [old_LHB, 0] -> [0]
     prog.push(Instruction::Push(WsNumber(0)));
+    prog.append(local_ctx.alloc_runtime().generate_function_epilogue(0));
     prog.push(Instruction::Return);
 
     // 関数内のブロック変数がフレームを超えていないこと

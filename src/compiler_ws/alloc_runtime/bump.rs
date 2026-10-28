@@ -92,8 +92,8 @@ impl AllocRuntime for BumpAllocRuntime {
         generate_common_prologue(local_heap_size, arg_offsets)
     }
 
-    fn generate_function_epilogue(&self) -> WsProgram {
-        generate_common_epilogue()
+    fn generate_function_epilogue(&self, values_below_return: usize) -> WsProgram {
+        generate_common_epilogue(values_below_return)
     }
 }
 

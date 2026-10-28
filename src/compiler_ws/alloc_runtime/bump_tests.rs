@@ -1,6 +1,7 @@
 use super::*;
 use crate::compiler_ws::alloc_runtime::test_helpers::{
-    assert_prologue_state, run_alloc_free_sequence, run_prologue, AllocOp,
+    assert_epilogue_state, assert_prologue_state, run_alloc_free_sequence, run_prologue,
+    run_prologue_epilogue, AllocOp,
 };
 
 #[test]
@@ -51,14 +52,14 @@ fn test_bump_prologue_calls_rt_alloc() {
 #[test]
 fn test_bump_epilogue_produces_instructions() {
     let bump = BumpAllocRuntime;
-    let prog = bump.generate_function_epilogue();
+    let prog = bump.generate_function_epilogue(0);
     assert!(!prog.is_empty(), "epilogue should produce instructions");
 }
 
 #[test]
 fn test_bump_epilogue_calls_rt_free() {
     let bump = BumpAllocRuntime;
-    let prog = bump.generate_function_epilogue();
+    let prog = bump.generate_function_epilogue(0);
     let insts = prog.instructions();
     let has_free_call = insts
         .iter()
@@ -185,8 +186,9 @@ fn test_bump_prologue_epilogue_on_vm() {
         Instruction::OutputChar,
     ]);
 
-    // エピローグ: old_LHB はスタックにある
-    prog.append(bump.generate_function_epilogue());
+    // 戻り値を積んでエピローグ: スタック [old_LHB, rv] → [rv]
+    prog.push(Instruction::Push(WsNumber(123)));
+    prog.append(bump.generate_function_epilogue(0));
 
     // LHB が元の値 (8) に復元されたことを確認
     prog.extend([
@@ -204,6 +206,8 @@ fn test_bump_prologue_epilogue_on_vm() {
         Instruction::OutputNumber, // print LHE (should be 10)
         Instruction::Push(WsNumber(10)),
         Instruction::OutputChar,
+        // エピローグ後のスタックトップは戻り値
+        Instruction::OutputNumber, // print rv (should be 123)
     ]);
 
     prog.push(Instruction::Exit);
@@ -217,7 +221,8 @@ fn test_bump_prologue_epilogue_on_vm() {
         result
     );
     let output = vm.get_stdout_string();
-    assert_eq!(output, "42\n99\n8\n10\n");
+    assert_eq!(output, "42\n99\n8\n10\n123");
+    assert!(vm.data_stack().is_empty(), "epilogue should leave only rv");
 }
 
 // ===== BumpAllocRuntime reuse efficiency tests =====
@@ -293,4 +298,21 @@ fn test_bump_prologue_one_arg() {
 fn test_bump_prologue_no_args_on_vm() {
     let vm = run_prologue(&BumpAllocRuntime, 2, &[], &[]);
     assert_prologue_state(&vm, &[], &[]);
+}
+
+// ===== エピローグ（戻り値と中間値） =====
+
+/// 戻り値の下に中間値 2 個がある（式の途中の return）エピローグで、戻り値だけが残り、
+/// LOCAL_HEAP_BEGIN が復元され、フレームが解放されることを検証。
+#[test]
+fn test_bump_epilogue_drops_values_below_return() {
+    let vm = run_prologue_epilogue(&BumpAllocRuntime, 3, 2, 123);
+    assert_epilogue_state(&vm, 123);
+}
+
+/// 中間値がない（通常の return）エピローグで、戻り値だけが残りフレームが解放されることを検証。
+#[test]
+fn test_bump_epilogue_without_values_below_return() {
+    let vm = run_prologue_epilogue(&BumpAllocRuntime, 3, 0, 123);
+    assert_epilogue_state(&vm, 123);
 }

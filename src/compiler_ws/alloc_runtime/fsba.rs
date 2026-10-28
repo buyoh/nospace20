@@ -695,9 +695,9 @@ impl AllocRuntime for FsbaFirstFitAllocRuntime {
         generate_common_prologue(local_heap_size, arg_offsets)
     }
 
-    fn generate_function_epilogue(&self) -> WsProgram {
+    fn generate_function_epilogue(&self, values_below_return: usize) -> WsProgram {
         // BumpAllocRuntime と同じフロー（generate_common_epilogue を使用）
-        generate_common_epilogue()
+        generate_common_epilogue(values_below_return)
     }
 }
 

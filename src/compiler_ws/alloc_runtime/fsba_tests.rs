@@ -1,6 +1,7 @@
 use super::*;
 use crate::compiler_ws::alloc_runtime::test_helpers::{
-    assert_prologue_state, run_alloc_free_sequence, run_prologue, slot_addr, AllocOp,
+    assert_epilogue_state, assert_prologue_state, run_alloc_free_sequence, run_prologue,
+    run_prologue_epilogue, slot_addr, AllocOp,
 };
 
 #[test]
@@ -40,7 +41,7 @@ fn test_fsba_prologue_calls_rt_alloc() {
 #[test]
 fn test_fsba_epilogue_calls_rt_free() {
     let fsba = FsbaFirstFitAllocRuntime;
-    let prog = fsba.generate_function_epilogue();
+    let prog = fsba.generate_function_epilogue(0);
     let insts = prog.instructions();
     let has_free_call = insts
         .iter()
@@ -358,8 +359,9 @@ fn test_fsba_prologue_epilogue_on_vm() {
         Instruction::OutputChar,
     ]);
 
-    // エピローグ
-    prog.append(fsba.generate_function_epilogue());
+    // 戻り値を積んでエピローグ: スタック [old_LHB, rv] → [rv]
+    prog.push(Instruction::Push(WsNumber(123)));
+    prog.append(fsba.generate_function_epilogue(0));
 
     // LHB が元の値 (8=GLOBAL_PTR) に復元されたことを確認
     prog.extend([
@@ -368,6 +370,8 @@ fn test_fsba_prologue_epilogue_on_vm() {
         Instruction::OutputNumber,
         Instruction::Push(WsNumber(10)),
         Instruction::OutputChar,
+        // エピローグ後のスタックトップは戻り値
+        Instruction::OutputNumber,
     ]);
 
     prog.push(Instruction::Exit);
@@ -384,7 +388,8 @@ fn test_fsba_prologue_epilogue_on_vm() {
     // alloc(4) with FSBA: total=5 → class 2 (block_size=8) → bump from AHT=15
     // block=15, ptr=16. LHB set to 16. arg[0]=42 at heap[16], arg[1]=99 at heap[17]
     // After epilogue: LHB restored to 8 (GLOBAL_PTR)
-    assert_eq!(output, "42\n99\n8\n");
+    assert_eq!(output, "42\n99\n8\n123");
+    assert!(vm.data_stack().is_empty(), "epilogue should leave only rv");
 }
 
 /// 汎用フリーリストの先頭が要求より小さいとき、それを飛ばして次のブロックを返すことを検証。
@@ -432,4 +437,21 @@ fn test_fsba_prologue_one_arg() {
 fn test_fsba_prologue_no_args_on_vm() {
     let vm = run_prologue(&FsbaFirstFitAllocRuntime, 2, &[], &[]);
     assert_prologue_state(&vm, &[], &[]);
+}
+
+// ===== エピローグ（戻り値と中間値） =====
+
+/// 戻り値の下に中間値 2 個がある（式の途中の return）エピローグで、戻り値だけが残り、
+/// LOCAL_HEAP_BEGIN が復元され、フレームが解放されることを検証。
+#[test]
+fn test_fsba_epilogue_drops_values_below_return() {
+    let vm = run_prologue_epilogue(&FsbaFirstFitAllocRuntime, 3, 2, 123);
+    assert_epilogue_state(&vm, 123);
+}
+
+/// 中間値がない（通常の return）エピローグで、戻り値だけが残りフレームが解放されることを検証。
+#[test]
+fn test_fsba_epilogue_without_values_below_return() {
+    let vm = run_prologue_epilogue(&FsbaFirstFitAllocRuntime, 3, 0, 123);
+    assert_epilogue_state(&vm, 123);
 }

@@ -48,14 +48,16 @@ pub trait AllocRuntime {
     /// 呼び出し後:
     /// - `heap[LOCAL_HEAP_BEGIN]` = 新フレーム先頭アドレス
     /// - 引数は `heap[LOCAL_HEAP_BEGIN + arg_offsets[i]]` に格納済み
-    /// - `old_context` はエピローグで使用するコンテキスト復元データ
+    /// - `old_context` はエピローグで使用するコンテキスト復元データ。関数本体の実行中ずっと
+    ///   フレーム値の一番下にあり、return の時点で戻り値と d 個の中間値の下にちょうど 1 セル置かれている
     fn generate_function_prologue(&self, local_heap_size: i64, arg_offsets: &[i64]) -> WsProgram;
 
     /// 関数エピローグ: フレーム解放 + コンテキスト復元
     ///
-    /// スタック入力: `[..., old_context]`
-    /// スタック出力: `[...]`
-    fn generate_function_epilogue(&self) -> WsProgram;
+    /// スタック入力: `[..., old_context, v_1, ..., v_d, rv]`（d = `values_below_return`。式の途中の
+    /// return で戻り値の下に残っている中間値の個数。通常は 0）
+    /// スタック出力: `[..., rv]`
+    fn generate_function_epilogue(&self, values_below_return: usize) -> WsProgram;
 }
 
 /// 関数プロローグの共通実装（BumpAllocRuntime / FsbaFirstFitAllocRuntime で共有）。
@@ -127,36 +129,53 @@ pub(super) fn generate_common_prologue(local_heap_size: i64, arg_offsets: &[i64]
 
 /// 関数エピローグの共通実装（BumpAllocRuntime / FsbaFirstFitAllocRuntime で共有）。
 ///
-/// スタック入力: `[..., old_LHB]`
-/// スタック出力: `[...]`
-pub(super) fn generate_common_epilogue() -> WsProgram {
+/// プロローグが残した `old_LHB` は、戻り値と d 個の中間値（d = `values_below_return`）の下に
+/// ちょうど 1 セル置かれている前提で、Copy で読む。
+///
+/// スタック入力: `[..., old_LHB, v_1, ..., v_d, rv]`
+/// スタック出力: `[..., rv]`
+pub(super) fn generate_common_epilogue(values_below_return: usize) -> WsProgram {
     let mut prog = WsProgram::new();
+    // d は式の入れ子の深さで、i64 に収まる
+    let old_lhb_depth = values_below_return
+        .checked_add(3)
+        .and_then(|n| i64::try_from(n).ok())
+        .expect("values below return value fit in i64");
+    let frame_value_count = values_below_return
+        .checked_add(1)
+        .and_then(|n| i64::try_from(n).ok())
+        .expect("values below return value fit in i64");
 
-    // スタック入力: [old_LHB]
+    // スタック入力: [old_LHB, v_1..v_d, rv]
 
     // 1. ptr = LOCAL_HEAP_BEGIN
     prog.extend([
         Instruction::Push(WsNumber(heap_layout::LOCAL_HEAP_BEGIN)),
         Instruction::Retrieve,
-        // スタック: [old_LHB, ptr]
+        // スタック: [old_LHB, v_1..v_d, rv, ptr]
     ]);
 
     // 2. LOCAL_HEAP_BEGIN = old_LHB
+    //    (copy depth: 0=&LHB, 1=ptr, 2=rv, 3=v_d, ..., d+2=v_1, d+3=old_LHB)
     prog.extend([
-        Instruction::Swap,
-        // スタック: [ptr, old_LHB]
         Instruction::Push(WsNumber(heap_layout::LOCAL_HEAP_BEGIN)),
-        Instruction::Swap,
-        // スタック: [ptr, &LHB, old_LHB]
+        Instruction::Copy(WsNumber(old_lhb_depth)),
+        // スタック: [old_LHB, v_1..v_d, rv, ptr, &LHB, old_LHB]
         Instruction::Store,
         // heap[LHB] = old_LHB
-        // スタック: [ptr]
+        // スタック: [old_LHB, v_1..v_d, rv, ptr]
     ]);
 
     // 3. __rt_free(ptr)
     prog.extend([
         Instruction::Call(reserved_labels::RT_FREE),
-        // スタック: []
+        // スタック: [old_LHB, v_1..v_d, rv]
+    ]);
+
+    // 4. 戻り値だけを残す
+    prog.extend([
+        Instruction::Slide(WsNumber(frame_value_count)),
+        // スタック: [rv]
     ]);
 
     prog
