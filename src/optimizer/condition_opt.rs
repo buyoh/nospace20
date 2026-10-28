@@ -17,8 +17,13 @@
 //! | `expr1 >= expr2` | `If(Negative, expr1 - expr2, ...)` (then/else 入れ替え) |
 //! | `expr1 > expr2` | `If(Negative, expr2 - expr1, ...)` |
 //! | `expr1 <= expr2` | `If(Negative, expr2 - expr1, ...)` (then/else 入れ替え) |
+//! | `!expr` | then/else を入れ替え、`expr` に上のパターンを適用 |
+//! | `!!expr` | `expr` に上のパターンを適用 |
 //!
-//! `While` も同様のパターンで変換する。
+//! `While` も同様のパターンで変換する。`While` の `!expr` は本体を入れ替えられないため
+//! `ConditionMode` を反転する（`!expr` → `While(Zero, expr)`、`!(a == b)` → `While(NonZero, a - b)`、
+//! `!(a != b)` → `While(Zero, a - b)`、それ以外の比較は `While(Zero, 比較式)`）。
+//! `For` は条件ブロックの最後の式に `While` と同じ変換を適用する。
 //!
 //! ## 注意事項
 //!
@@ -30,7 +35,7 @@ use crate::semantic_analyzer::{
     Block, ConditionMode, ExecExpression, ExecStatement, LocatedExecExpression,
     LocatedExecStatement, Program,
 };
-use crate::tree_parser::Operator2;
+use crate::tree_parser::{Operator1, Operator2};
 
 /// 条件式最適化パスを適用する
 pub fn apply(program: &mut Program) {
@@ -205,6 +210,14 @@ fn optimize_if_nonzero(
     else_block: Block,
     loc: SourceLocation,
 ) -> ExecExpression {
+    // 先頭の `!` を剥がし、反転なら then/else を入れ替える（`!x` は x が 0 のとき真）。
+    // `If(Zero, x, then, else)` より `If(NonZero, x, else, then)` の方が WS で 2 命令少ない
+    let (cond_expr, cond_loc, negated) = strip_logical_not(cond_expr, cond_loc);
+    let (then_block, else_block) = if negated {
+        (else_block, then_block)
+    } else {
+        (then_block, else_block)
+    };
     match cond_expr {
         // expr == 0 → If(Zero, expr, then, else)
         // expr1 == expr2 → If(Zero, expr1 - expr2, then, else)
@@ -281,6 +294,12 @@ fn optimize_while_nonzero(
     cond_expr: ExecExpression,
     cond_loc: SourceLocation,
 ) -> (ConditionMode, ExecExpression) {
+    // 先頭の `!` を剥がし、反転なら「0 のとき継続」として変換する。
+    // 呼び出し側は条件式の位置（外側の `!` の位置）をそのまま使う。if と違い、戻り値に位置を含まないため
+    let (cond_expr, cond_loc, negated) = strip_logical_not(cond_expr, cond_loc);
+    if negated {
+        return optimize_while_negated(cond_expr);
+    }
     match cond_expr {
         // expr != 0 → While(NonZero, expr, body)  ← 条件式を単純化（COMPARATOR 不要）
         // expr1 != expr2 → While(NonZero, expr1 - expr2, body)
@@ -324,6 +343,67 @@ fn optimize_while_nonzero(
             ConditionMode::NonZero,
             wrap_expr(other, cond_loc).expression,
         ),
+    }
+}
+
+/// `While(NonZero, !cond_expr, body)` の最適化（`cond_expr` が 0 のときループを続ける）
+///
+/// 戻り値: (最適化された ConditionMode, 最適化された条件式)
+fn optimize_while_negated(cond_expr: ExecExpression) -> (ConditionMode, ExecExpression) {
+    match cond_expr {
+        // !(expr != 0) → While(Zero, expr, body)
+        // !(expr1 != expr2) → While(Zero, expr1 - expr2, body)
+        ExecExpression::Operation2(Operator2::NotEqual, lhs, rhs) => {
+            if is_zero_factor(&rhs) {
+                (ConditionMode::Zero, lhs.expression)
+            } else if is_zero_factor(&lhs) {
+                (ConditionMode::Zero, rhs.expression)
+            } else {
+                (ConditionMode::Zero, make_sub(lhs, rhs))
+            }
+        }
+
+        // !(expr == 0) → While(NonZero, expr, body)
+        // !(expr1 == expr2) → While(NonZero, expr1 - expr2, body)
+        ExecExpression::Operation2(Operator2::Equal, lhs, rhs) => {
+            if is_zero_factor(&rhs) {
+                (ConditionMode::NonZero, lhs.expression)
+            } else if is_zero_factor(&lhs) {
+                (ConditionMode::NonZero, rhs.expression)
+            } else {
+                (ConditionMode::NonZero, make_sub(lhs, rhs))
+            }
+        }
+
+        // それ以外（順序比較を含む）は値のまま 0 判定する。
+        // 順序比較の反転（`!(a < b)` は `a >= b`）を表す ConditionMode はない
+        other => (ConditionMode::Zero, other),
+    }
+}
+
+/// 条件式の先頭に続く `!` を剥がす
+///
+/// 戻り値: (剥がした後の式, その位置, 剥がした回数が奇数か)
+fn strip_logical_not(
+    expr: ExecExpression,
+    loc: SourceLocation,
+) -> (ExecExpression, SourceLocation, bool) {
+    let mut expr = expr;
+    let mut loc = loc;
+    let mut negated = false;
+    loop {
+        match expr {
+            ExecExpression::Operation1(Operator1::LogicalNot, inner) => {
+                let LocatedExecExpression {
+                    expression,
+                    location,
+                } = *inner;
+                expr = expression;
+                loc = location;
+                negated = !negated;
+            }
+            other => return (other, loc, negated),
+        }
     }
 }
 

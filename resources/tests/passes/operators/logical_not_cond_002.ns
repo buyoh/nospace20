@@ -1,0 +1,50 @@
+# 論理NOT を while / for の条件に使う（condition-opt で ConditionMode の反転に畳み込まれる） #
+func: __main() {
+    let: i(0); let: done(0); let: n(4);
+
+    # while: !x #
+    while: !done {
+        __trace(0);
+        i += 1;
+        done = i >= 3;
+    };
+    __assert(i == 3);
+
+    # while: !(i == n) #
+    i = 0;
+    while: !(i == n) {
+        __trace(1);
+        i += 1;
+    };
+    __assert(i == 4);
+
+    # while: !(i != 0) は i が 0 の間だけ回る #
+    i = 0;
+    while: !(i != 0) {
+        __trace(2);
+        i = 7;
+    };
+    __assert(i == 7);
+
+    # while: !(i < 0) #
+    i = 2;
+    while: !(i < 0) {
+        __trace(3);
+        i -= 1;
+    };
+    __assert(i == 0 - 1);
+
+    # while: !!x #
+    i = 2;
+    while: !!i {
+        __trace(4);
+        i -= 1;
+    };
+    __assert(i == 0);
+
+    # for の条件ブロックの最後の !(j == n) #
+    for: { let: j(0); } { !(j == n); } { j += 1; } {
+        __trace(5);
+    };
+    return: 0;
+}

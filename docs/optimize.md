@@ -105,8 +105,11 @@ Whitespace バックエンドに固有の最適化。if/while の条件式を Wh
 | `lhs >= rhs` | `JumpIfNegative(lhs - rhs)` | 差を評価 + then/else 入れ替え |
 | `lhs > rhs` | `JumpIfNegative(rhs - lhs)` | オペランド反転 |
 | `lhs <= rhs` | `JumpIfNegative(rhs - lhs)` | オペランド反転 + then/else 入れ替え |
+| `!expr`（if） | `JumpIfZero(expr)` | `!` を除き then/else を入れ替え。内側の `expr` にも上のパターンを適用 |
+| `!expr`（while / for） | `JumpIfZero(expr)` で継続 | `!` を除き継続条件を反転。`!(lhs == rhs)` / `!(lhs != rhs)` は差を評価 |
+| `!!expr` | `expr` | 二重の `!` を除く |
 
-while 文も同様のパターンに対応する。
+while 文も同様のパターンに対応する（for 文は条件ブロックの最後の式に適用）。while / for の `!` の内側が順序比較（`!(lhs < rhs)` など）のときは、反転した比較を表すジャンプがないため、比較の値（0/1）で分岐する。`!` の 0/1 の生成は省かれる。
 
 ### 命令削減例
 

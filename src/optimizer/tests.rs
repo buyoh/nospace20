@@ -9,6 +9,7 @@ use crate::semantic_analyzer::{
     ConditionMode, ExecExpression, IdentifierRef, InternalBuiltinFunctionKind,
     LocatedExecExpression,
 };
+use crate::tree_parser::Operator2;
 
 /// AST 内の全 If/While の ConditionMode を再帰的に置換するヘルパー
 fn patch_condition_mode_in_scope(
@@ -997,6 +998,636 @@ func: __main() {
     assert_eq!(traces_orig.get(&1), Some(&1), "x==0 and y<0: trace(1)");
     assert_eq!(traces_orig.get(&2), None);
     assert_eq!(traces_orig.get(&3), None);
+}
+
+// --- condition_opt: 先頭の `!` の畳み込み ---
+
+/// 同じソースを最適化なし / condition_opt のみで実行し、最適化後の Program と両方の結果を返す
+fn run_with_condition_opt(
+    code: &str,
+) -> (
+    crate::semantic_analyzer::Program,
+    crate::optimizer::test_helpers::WsRunOutcome,
+    crate::optimizer::test_helpers::WsRunOutcome,
+) {
+    let t = crate::parse_to_tokens(&code.to_string()).unwrap();
+    let s = crate::parse_to_tree(&t).unwrap();
+
+    let scope_orig = crate::semantic_analyze(&s).unwrap();
+    let outcome_orig = run_ws(&scope_orig, "");
+
+    let mut scope_opt = crate::semantic_analyze(&s).unwrap();
+    optimizer::optimize(
+        &mut scope_opt,
+        &OptimizationOptions {
+            condition_opt: true,
+            ..OptimizationOptions::none()
+        },
+    );
+    let outcome_opt = run_ws(&scope_opt, "");
+    (scope_opt, outcome_orig, outcome_opt)
+}
+
+/// If 式と While / For 文を出現順（関数の本体、トップレベルの文の順の前順走査）に集めるヘルパー
+#[derive(Default)]
+struct ConditionSites<'a> {
+    ifs: Vec<&'a ExecExpression>,
+    loops: Vec<&'a ExecStatement>,
+}
+
+impl<'a> ConditionSites<'a> {
+    fn collect(program: &'a crate::semantic_analyzer::Program) -> Self {
+        let mut sites = Self::default();
+        for func in &program.functions {
+            sites.visit_block(&func.block);
+        }
+        for stmt in program.top_level_statements() {
+            sites.visit_statement(&stmt.statement);
+        }
+        sites
+    }
+
+    fn visit_block(&mut self, block: &'a Block) {
+        for stmt in &block.statements {
+            self.visit_statement(&stmt.statement);
+        }
+    }
+
+    fn visit_statement(&mut self, stmt: &'a ExecStatement) {
+        match stmt {
+            ExecStatement::Expression(expr) | ExecStatement::Return(Some(expr)) => {
+                self.visit_expression(&expr.expression)
+            }
+            ExecStatement::While(_, cond, body) => {
+                self.loops.push(stmt);
+                self.visit_expression(&cond.expression);
+                self.visit_block(body);
+            }
+            ExecStatement::For(init, _, cond, step, body) => {
+                self.loops.push(stmt);
+                self.visit_block(init);
+                self.visit_block(cond);
+                self.visit_block(step);
+                self.visit_block(body);
+            }
+            _ => {}
+        }
+    }
+
+    fn visit_expression(&mut self, expr: &'a ExecExpression) {
+        match expr {
+            ExecExpression::If(_, cond, then_block, else_block) => {
+                self.ifs.push(expr);
+                self.visit_expression(&cond.expression);
+                self.visit_block(then_block);
+                self.visit_block(else_block);
+            }
+            ExecExpression::Block(block) => self.visit_block(block),
+            ExecExpression::Operation1(_, inner) => self.visit_expression(&inner.expression),
+            ExecExpression::Operation2(_, left, right) => {
+                self.visit_expression(&left.expression);
+                self.visit_expression(&right.expression);
+            }
+            ExecExpression::BuiltinFunction(_, args) | ExecExpression::UserFunction(_, args) => {
+                for arg in args {
+                    self.visit_expression(&arg.expression);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// ブロックの最初の文が `__trace(n)` なら n を返す（then/else の入れ替えの確認用）
+fn first_trace_key(block: &Block) -> Option<i64> {
+    let first = block.statements.first()?;
+    let ExecStatement::Expression(expr) = &first.statement else {
+        return None;
+    };
+    let ExecExpression::BuiltinFunction(crate::semantic_analyzer::BuiltinFunctionKind::Trace, args) =
+        &expr.expression
+    else {
+        return None;
+    };
+    match args.first()?.expression {
+        ExecExpression::Factor(n) => Some(n),
+        _ => None,
+    }
+}
+
+/// If 式の (mode, 条件式, then の最初の trace, else の最初の trace) を返す
+fn if_shape(expr: &ExecExpression) -> (ConditionMode, &ExecExpression, Option<i64>, Option<i64>) {
+    let ExecExpression::If(mode, cond, then_block, else_block) = expr else {
+        panic!("not an If expression");
+    };
+    (
+        *mode,
+        &cond.expression,
+        first_trace_key(then_block),
+        first_trace_key(else_block),
+    )
+}
+
+/// While 文、または For 文の条件ブロックの最後の式の (mode, 条件式) を返す
+fn loop_shape(stmt: &ExecStatement) -> (ConditionMode, &ExecExpression) {
+    match stmt {
+        ExecStatement::While(mode, cond, _) => (*mode, &cond.expression),
+        ExecStatement::For(_, mode, cond, _, _) => match &cond.statements.last().unwrap().statement
+        {
+            ExecStatement::Expression(expr) => (*mode, &expr.expression),
+            _ => panic!("for condition is not an expression"),
+        },
+        _ => panic!("not a loop statement"),
+    }
+}
+
+/// condition_opt: `if: !x` は then/else を入れ替えた `If(NonZero, x)` になる
+#[test]
+fn test_condition_opt_not_if_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: x(0);
+    if: !x { __trace(1); } else: { __trace(2); };
+    x = 5;
+    if: !x { __trace(3); } else: { __trace(4); };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&1), "x==0: then block");
+    assert_eq!(orig.traced.get(&2), None);
+    assert_eq!(orig.traced.get(&3), None);
+    assert_eq!(orig.traced.get(&4), Some(&1), "x==5: else block");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond, then_key, else_key) = if_shape(sites.ifs[0]);
+    assert_eq!(mode, ConditionMode::NonZero);
+    assert!(
+        matches!(cond, ExecExpression::Variable(..)),
+        "condition should be the variable without `!`"
+    );
+    assert_eq!(
+        (then_key, else_key),
+        (Some(2), Some(1)),
+        "then/else swapped"
+    );
+}
+
+/// condition_opt: `if: !!x` は入れ替えなしの `If(NonZero, x)` になる
+#[test]
+fn test_condition_opt_not_not_if_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: x(0);
+    if: !!x { __trace(1); } else: { __trace(2); };
+    x = 5;
+    if: !!x { __trace(3); } else: { __trace(4); };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&2), Some(&1), "x==0: else block");
+    assert_eq!(orig.traced.get(&3), Some(&1), "x==5: then block");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond, then_key, else_key) = if_shape(sites.ifs[0]);
+    assert_eq!(mode, ConditionMode::NonZero);
+    assert!(
+        matches!(cond, ExecExpression::Variable(..)),
+        "condition should be the variable without `!`"
+    );
+    assert_eq!((then_key, else_key), (Some(1), Some(2)), "not swapped");
+}
+
+/// condition_opt: `if: !(a == b)` は `If(Zero, a - b)` で then/else を入れ替える
+#[test]
+fn test_condition_opt_not_eq_if_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: a(3);
+    let: b(3);
+    if: !(a == b) { __trace(1); } else: { __trace(2); };
+    b = 4;
+    if: !(a == b) { __trace(3); } else: { __trace(4); };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&2), Some(&1), "a==b: else block");
+    assert_eq!(orig.traced.get(&3), Some(&1), "a!=b: then block");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond, then_key, else_key) = if_shape(sites.ifs[0]);
+    assert_eq!(mode, ConditionMode::Zero);
+    assert!(
+        matches!(cond, ExecExpression::Operation2(Operator2::Minus, ..)),
+        "condition should be Minus"
+    );
+    assert_eq!(
+        (then_key, else_key),
+        (Some(2), Some(1)),
+        "then/else swapped"
+    );
+}
+
+/// condition_opt: `if: !(a < b)` は `If(Negative, a - b)` で then/else を入れ替える
+#[test]
+fn test_condition_opt_not_less_if_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: a(1);
+    let: b(2);
+    if: !(a < b) { __trace(1); } else: { __trace(2); };
+    a = 2;
+    if: !(a < b) { __trace(3); } else: { __trace(4); };
+    a = 3;
+    if: !(a < b) { __trace(5); } else: { __trace(6); };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&2), Some(&1), "a<b: else block");
+    assert_eq!(orig.traced.get(&3), Some(&1), "a==b: then block");
+    assert_eq!(orig.traced.get(&5), Some(&1), "a>b: then block");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond, then_key, else_key) = if_shape(sites.ifs[0]);
+    assert_eq!(mode, ConditionMode::Negative);
+    assert!(
+        matches!(cond, ExecExpression::Operation2(Operator2::Minus, ..)),
+        "condition should be Minus"
+    );
+    assert_eq!(
+        (then_key, else_key),
+        (Some(2), Some(1)),
+        "then/else swapped"
+    );
+}
+
+/// condition_opt: else なしの `if: !x` も空の else と入れ替えて同じ動作になる
+#[test]
+fn test_condition_opt_not_if_no_else_semantics() {
+    let (_, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: x(0);
+    if: !x { __trace(1); };
+    x = 5;
+    if: !x { __trace(2); };
+    __trace(3);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&1), "x==0: then block");
+    assert_eq!(orig.traced.get(&2), None, "x==5: skipped");
+    assert_eq!(orig.traced.get(&3), Some(&1));
+}
+
+/// condition_opt: then/else を入れ替えても if 式の値は変わらない
+#[test]
+fn test_condition_opt_not_if_value_semantics() {
+    let (_, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: x(0);
+    let: y;
+    y = if: !x { 7; } else: { 9; };
+    __puti(y);
+    x = 5;
+    y = if: !x { 7; } else: { 9; };
+    __puti(y);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.stdout, "79");
+}
+
+/// condition_opt: `while: !x` は `While(Zero, x)` になる
+#[test]
+fn test_condition_opt_not_while_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: i(0);
+    let: done(0);
+    while: !done {
+        __trace(1);
+        i += 1;
+        done = i >= 3;
+    };
+    __assert(i == 3);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&3), "loop runs 3 times");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond) = loop_shape(sites.loops[0]);
+    assert_eq!(mode, ConditionMode::Zero);
+    assert!(
+        matches!(cond, ExecExpression::Variable(..)),
+        "condition should be the variable without `!`"
+    );
+}
+
+/// condition_opt: `while: !(i == 3)` は `While(NonZero, i - 3)` になる
+#[test]
+fn test_condition_opt_not_eq_while_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: i(0);
+    while: !(i == 3) {
+        __trace(1);
+        i += 1;
+    };
+    __assert(i == 3);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&3), "loop runs 3 times");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond) = loop_shape(sites.loops[0]);
+    assert_eq!(mode, ConditionMode::NonZero);
+    assert!(
+        matches!(cond, ExecExpression::Operation2(Operator2::Minus, ..)),
+        "condition should be Minus"
+    );
+}
+
+/// condition_opt: `while: !(i < 0)` は比較式を残した `While(Zero, i < 0)` になる
+#[test]
+fn test_condition_opt_not_less_while_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: i(3);
+    while: !(i < 0) {
+        __trace(1);
+        i -= 1;
+    };
+    __assert(i == 0 - 1);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&4), "loop runs 4 times");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond) = loop_shape(sites.loops[0]);
+    assert_eq!(mode, ConditionMode::Zero);
+    assert!(
+        matches!(cond, ExecExpression::Operation2(Operator2::Less, ..)),
+        "condition should be Less"
+    );
+}
+
+/// condition_opt: for の条件ブロックの最後の `!(i == n)` は NonZero の `i - n` になる
+#[test]
+fn test_condition_opt_not_for_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: n(4);
+    for: { let: i(0); } { !(i == n); } { i += 1; } {
+        __trace(1);
+    };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&4), "loop runs 4 times");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond) = loop_shape(sites.loops[0]);
+    assert_eq!(mode, ConditionMode::NonZero);
+    assert!(
+        matches!(cond, ExecExpression::Operation2(Operator2::Minus, ..)),
+        "condition should be Minus"
+    );
+}
+
+/// condition_opt: `!` を剥がしても条件式の評価は 1 回のまま
+#[test]
+fn test_condition_opt_not_side_effect_once() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: f() {
+    __trace(9);
+    return: 0;
+}
+func: __main() {
+    if: !f() { __trace(1); } else: { __trace(2); };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&9), Some(&1), "f is called once");
+    assert_eq!(orig.traced.get(&1), Some(&1), "f()==0: then block");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond, then_key, else_key) = if_shape(sites.ifs[0]);
+    assert_eq!(mode, ConditionMode::NonZero);
+    assert!(
+        matches!(cond, ExecExpression::UserFunction(..)),
+        "condition should be the call without `!`"
+    );
+    assert_eq!(
+        (then_key, else_key),
+        (Some(2), Some(1)),
+        "then/else swapped"
+    );
+}
+
+/// condition_opt: `if: !!!x` は `!` 1 個と同じく then/else を入れ替える
+#[test]
+fn test_condition_opt_triple_not_if_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: x(0);
+    if: !!!x { __trace(1); } else: { __trace(2); };
+    x = 5;
+    if: !!!x { __trace(3); } else: { __trace(4); };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&1), "x==0: then block");
+    assert_eq!(orig.traced.get(&4), Some(&1), "x==5: else block");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond, then_key, else_key) = if_shape(sites.ifs[0]);
+    assert_eq!(mode, ConditionMode::NonZero);
+    assert!(
+        matches!(cond, ExecExpression::Variable(..)),
+        "condition should be the variable without `!`"
+    );
+    assert_eq!(
+        (then_key, else_key),
+        (Some(2), Some(1)),
+        "then/else swapped"
+    );
+}
+
+/// condition_opt: 先頭にない `!`（`!a == b` は `(!a) == b`）は剥がさない
+#[test]
+fn test_condition_opt_not_inside_comparison_kept() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: a(0);
+    let: b(1);
+    if: !a == b { __trace(1); } else: { __trace(2); };
+    a = 5;
+    if: !a == b { __trace(3); } else: { __trace(4); };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&1), "!0 == 1: then block");
+    assert_eq!(orig.traced.get(&4), Some(&1), "!5 != 1: else block");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond, then_key, else_key) = if_shape(sites.ifs[0]);
+    assert_eq!(mode, ConditionMode::Zero);
+    let ExecExpression::Operation2(Operator2::Minus, lhs, _) = cond else {
+        panic!("condition should be (!a) - b");
+    };
+    assert!(
+        matches!(
+            lhs.expression,
+            ExecExpression::Operation1(crate::tree_parser::Operator1::LogicalNot, _)
+        ),
+        "`!` inside the comparison should be kept"
+    );
+    assert_eq!((then_key, else_key), (Some(1), Some(2)), "not swapped");
+}
+
+/// condition_opt: `while: !(a != b)`（両辺とも 0 でない）は `While(Zero, a - b)` になる
+#[test]
+fn test_condition_opt_not_neq_while_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: i(2);
+    let: n(2);
+    while: !(i != n) {
+        __trace(1);
+        i += 1;
+    };
+    __assert(i == 3);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&1), "loop runs once");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond) = loop_shape(sites.loops[0]);
+    assert_eq!(mode, ConditionMode::Zero);
+    assert!(
+        matches!(cond, ExecExpression::Operation2(Operator2::Minus, ..)),
+        "condition should be Minus"
+    );
+}
+
+/// condition_opt: `while: !(0 == e)` / `while: !(0 != e)` は 0 の側を除く
+#[test]
+fn test_condition_opt_not_zero_lhs_while_semantics() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: i(2);
+    while: !(0 == i) {
+        __trace(1);
+        i -= 1;
+    };
+    while: !(0 != i) {
+        __trace(2);
+        i = 1;
+    };
+    __assert(i == 1);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), Some(&2), "first loop runs twice");
+    assert_eq!(orig.traced.get(&2), Some(&1), "second loop runs once");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond) = loop_shape(sites.loops[0]);
+    assert_eq!(mode, ConditionMode::NonZero);
+    assert!(
+        matches!(cond, ExecExpression::Variable(..)),
+        "condition should be the variable"
+    );
+    let (mode, cond) = loop_shape(sites.loops[1]);
+    assert_eq!(mode, ConditionMode::Zero);
+    assert!(
+        matches!(cond, ExecExpression::Variable(..)),
+        "condition should be the variable"
+    );
+}
+
+/// condition_opt: while の `!(f() == g())` も呼び出しは判定ごとに 1 回ずつ、左から順に評価される
+#[test]
+fn test_condition_opt_not_while_side_effect_order() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+let: c(0);
+func: f() {
+    c = c * 10 + 1;
+    return: 1;
+}
+func: g() {
+    c = c * 10 + 2;
+    return: 1;
+}
+func: __main() {
+    while: !(f() == g()) {
+        __trace(1);
+    };
+    __puti(c);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&1), None, "f() == g() on the first check");
+    assert_eq!(orig.stdout, "12", "f then g, once each");
+
+    let sites = ConditionSites::collect(&program);
+    let (mode, cond) = loop_shape(sites.loops[0]);
+    assert_eq!(mode, ConditionMode::NonZero);
+    assert!(
+        matches!(cond, ExecExpression::Operation2(Operator2::Minus, ..)),
+        "condition should be f() - g()"
+    );
 }
 
 // --- geti_opt パステスト ---

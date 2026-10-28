@@ -143,6 +143,16 @@ tests:
     path: operators/logical_not_001
     comment: "Logical NOT operator"
 
+  - name: test_operators_logical_not_cond_001
+    type: success
+    path: operators/logical_not_cond_001
+    comment: "Logical NOT in if conditions (condition-opt swaps then/else)"
+
+  - name: test_operators_logical_not_cond_002
+    type: success
+    path: operators/logical_not_cond_002
+    comment: "Logical NOT in while / for conditions (condition-opt inverts the condition mode)"
+
   - name: test_operators_logical_not_002
     type: success_io
     path: operators/logical_not_002

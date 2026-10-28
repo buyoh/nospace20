@@ -1,0 +1,45 @@
+# 論理NOT を if の条件に使う（condition-opt で then/else の入れ替えに畳み込まれる） #
+func: __main() {
+    let: x(0); let: a(3); let: b(3); let: y;
+
+    # !x #
+    if: !x { __trace(0); } else: { __assert(0); };
+    x = 5;
+    if: !x { __assert(0); } else: { __trace(1); };
+
+    # !!x #
+    if: !!x { __trace(2); } else: { __assert(0); };
+    x = 0;
+    if: !!x { __assert(0); } else: { __trace(3); };
+
+    # !(a == b) #
+    if: !(a == b) { __assert(0); } else: { __trace(4); };
+    b = 4;
+    if: !(a == b) { __trace(5); } else: { __assert(0); };
+
+    # !(a < b): a < b / a == b / a > b #
+    if: !(a < b) { __assert(0); } else: { __trace(6); };
+    a = 4;
+    if: !(a < b) { __trace(7); } else: { __assert(0); };
+    a = 5;
+    if: !(a < b) { __trace(8); } else: { __assert(0); };
+
+    # else なし #
+    if: !x { __trace(9); };
+    x = 1;
+    if: !x { __assert(0); };
+
+    # else ブロックの中の if #
+    if: x == 0 { __assert(0); } else: {
+        if: !(x - 1) { __trace(10); } else: { __assert(0); };
+    };
+
+    # if 式の値 #
+    y = if: !x { 7; } else: { 9; };
+    __assert(y == 9);
+    x = 0;
+    y = if: !x { 7; } else: { 9; };
+    __assert(y == 7);
+    __trace(11);
+    return: 0;
+}
