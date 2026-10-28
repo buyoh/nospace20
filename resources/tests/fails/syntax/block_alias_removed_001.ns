@@ -1,0 +1,3 @@
+# Error: block alias at the root scope is removed #
+alias: do_work { __puti(1); };
+func: __main() { do_work(); }

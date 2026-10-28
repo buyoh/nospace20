@@ -1,0 +1,9 @@
+# Error: block alias in a function is removed; the body is skipped and the following statements are still parsed #
+func: __main() {
+  let: x(5);
+  alias: inc_x { x = x + 1; };
+  inc_x();
+  alias: p(__puti);
+  p(x);
+  let: = 1;
+}

@@ -1,0 +1,5 @@
+{
+  "type": "parse_error",
+  "phase": "tree",
+  "contains": ["block alias is no longer supported"]
+}

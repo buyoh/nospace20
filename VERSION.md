@@ -6,6 +6,8 @@ TODO: Update Cargo.toml.
 
 MAJOR
 
+- Language: Remove block aliases (`alias: name { ... };`); defining one is now a syntax error. Use `func:` instead. Identifier aliases and template instantiation are unchanged
+
 MINOR
 
 - whitespace20: Support the Slide instruction (Whitespace v0.3). A negative argument is a stack underflow error (reserved)

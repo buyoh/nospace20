@@ -393,21 +393,6 @@ tests:
     path: variables/alias_forward_ref_001
     comment: "Alias forward reference (alias defined before variable)"
 
-  - name: test_variables_block_alias_basic_001
-    type: success
-    path: variables/block_alias_basic_001
-    comment: "Block alias basic: alias block body is expanded at call site"
-
-  - name: test_variables_block_alias_scope_001
-    type: success
-    path: variables/block_alias_scope_001
-    comment: "Block alias can access caller's scope variables"
-
-  - name: test_variables_block_alias_nested_001
-    type: success
-    path: variables/block_alias_nested_001
-    comment: "Block alias can call another block alias (nested expansion)"
-
   - name: test_variables_alias_builtin_001
     type: success_io
     path: variables/alias_builtin_001
@@ -776,11 +761,6 @@ tests:
     path: scope/func_in_block_shadowing_001
     comment: "Block-local function shadows outer function; sibling blocks are independent"
 
-  - name: test_scope_func_in_block_alias_001
-    type: success_io
-    path: scope/func_in_block_alias_001
-    comment: "Block alias with function and static expanded twice creates independent functions"
-
   - name: test_scope_func_in_root_block_001
     type: success_io
     path: scope/func_in_root_block_001
@@ -836,8 +816,6 @@ tests:
     path: func_in_for_init_counter_access_001
     comment: "Error: function in for init reads the loop variable"
 
-
-
   - name: test_scope_func_in_while_cond_001
     type: success_io
     path: scope/func_in_while_cond_001
@@ -862,7 +840,6 @@ tests:
     type: success_io
     path: scope/func_in_namespaced_func_block_ns_001
     comment: "Namespace function inside a block of a namespaced function"
-
 
   # Array / struct size overflow
   - name: test_compile_error_array_size_overflow_vars_001
@@ -900,11 +877,10 @@ tests:
     path: array_size_overflow_static_init_001
     comment: "Error: block variables in static initializers exceed i64"
 
-
   - name: test_scope_block_unused_func_decl_001
     type: success_io
     path: scope/block_unused_func_decl_001
-    comment: "Uninstantiated template definition in a block and unexpanded block alias with func are accepted"
+    comment: "Uninstantiated template definition in a block is accepted"
 
   - name: test_scope_scope_static_init_001
     type: success
@@ -1312,16 +1288,6 @@ tests:
     type: compile_error
     path: alias_circular_001
     comment: "Error: circular alias reference"
-
-  - name: test_compile_error_block_alias_circular_001
-    type: compile_error
-    path: block_alias_circular_001
-    comment: "Error: block alias circular reference"
-
-  - name: test_compile_error_block_alias_with_args_001
-    type: compile_error
-    path: block_alias_with_args_001
-    comment: "Error: block alias called with arguments"
 
   # Phase 8: final variable
   - name: test_compile_error_var_final_reassign_001
@@ -1895,6 +1861,21 @@ tests:
     path: struct-invalid-name
     comment: "Error: struct name must start with uppercase"
 
+  - name: test_syntax_error_block_alias_removed_001
+    type: syntax_error
+    path: block_alias_removed_001
+    comment: "Error: block alias is removed (root)"
+
+  - name: test_syntax_error_block_alias_removed_002
+    type: syntax_error
+    path: block_alias_removed_002
+    comment: "Error: block alias is removed (in a function)"
+
+  - name: test_syntax_error_block_alias_removed_003
+    type: syntax_error
+    path: block_alias_removed_003
+    comment: "Error: block alias is removed (cross-scope cycle that used to abort)"
+
   # ========================================
   # for / repeat 文
   # ========================================
@@ -2221,11 +2202,6 @@ tests:
     path: static_init_return_002
     comment: "Error: return inside a root static initializer (not in the last position) (step 1)"
 
-  - name: test_compile_error_static_init_return_003
-    type: compile_error
-    path: static_init_return_003
-    comment: "Error: block alias containing return expanded inside a static initializer (step 1)"
-
   - name: test_compile_error_static_init_break_001
     type: compile_error
     path: static_init_break_001
@@ -2352,11 +2328,6 @@ tests:
     path: static_init_nonstatic_array_list_001
     comment: "Error: initializer list of a static array reads a function argument (step 2)"
 
-  - name: test_compile_error_block_alias_cycle_in_array_init_001
-    type: compile_error
-    path: block_alias_cycle_in_array_init_001
-    comment: "Error: block alias cycle through an array initializer list is still detected (step 2)"
-
   - name: test_variables_static_array_init_list_once_001
     type: success_io
     path: variables/static_array_init_list_once_001
@@ -2468,11 +2439,6 @@ tests:
     path: scope/static_in_nested_func_owning_001
     comment: "Nested function updates a static of the outer function from a block (step 3)"
 
-  - name: test_scope_static_in_block_alias_001
-    type: success_io
-    path: scope/static_in_block_alias_001
-    comment: "Each expansion of a block alias has its own static (step 3)"
-
   - name: test_scope_static_in_block_template_001
     type: success_io
     path: scope/static_in_block_template_001
@@ -2574,11 +2540,6 @@ tests:
     type: success_io
     path: scope/static_init_order_template_001
     comment: "Statics of template instances are initialized at the alias: position"
-
-  - name: test_scope_static_init_order_block_alias_001
-    type: success_io
-    path: scope/static_init_order_block_alias_001
-    comment: "Statics of a root block alias are initialized at the expansion position"
 
   - name: test_compile_error_static_total_size_too_large_001
     type: compile_error

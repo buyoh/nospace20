@@ -452,31 +452,6 @@ pub(super) fn convert_to_exec_expression_with_resolver(
                     loc,
                 ))
             } else {
-                // ブロックエイリアスのチェック: alias チェーン解決後の名前で検索
-                if let Some(block_body) = parent_resolver.resolve_block_alias(&resolved_f) {
-                    // ブロックエイリアスに引数は不可
-                    if !args.is_empty() {
-                        return Err(vec![code_parse_error!(
-                            loc.start,
-                            format!("block alias '{}' cannot be called with arguments", f)
-                        )]);
-                    }
-                    // ブロックエイリアスをインライン展開: 呼び出し元スコープで本体を解析
-                    let block_body_clone = block_body.clone();
-                    let (s, es) = super::analyze_block_for_expression(
-                        &block_body_clone,
-                        parent_resolver,
-                        tables,
-                    )?;
-                    return Ok(make_located_exec(
-                        ExecExpression::Block(Block {
-                            scope: s.build(),
-                            statements: es,
-                        }),
-                        loc,
-                    ));
-                }
-
                 let func_ref = parent_resolver
                     .resolve_function(&resolved_f)
                     .ok_or_else(|| {

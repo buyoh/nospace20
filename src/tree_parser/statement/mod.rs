@@ -55,9 +55,6 @@ pub enum Statement {
     /// 識別子エイリアス定義: `alias: name(target);`
     /// コンパイル時に名前を target に解決する
     AliasIdentifier(String, String), // (name, target)
-    /// ブロックエイリアス定義: `alias: name { 文... };`
-    /// コンパイル時にブロック AST を名前に紐付け、呼び出し時にインライン展開する
-    AliasBlock(String, Vec<LocatedStatement>), // (name, body)
     FunctionDeclaration(
         String,
         Vec<(String, Option<TypeSpec>)>,
@@ -344,11 +341,11 @@ impl<'b: 'a, 'a> StatementBuilder<'b, 'a> {
         results
     }
 
-    /// `alias:` キーワードを消費して識別子エイリアスまたはブロックエイリアス定義をパースする。
+    /// `alias:` キーワードを消費して識別子エイリアスまたはテンプレートインスタンス化をパースする。
     ///
     /// - `alias: name(target), name2(target2);` → 識別子エイリアス（複数定義可）
-    /// - `alias: name { 文... };` → ブロックエイリアス（単一定義のみ）
     /// - `alias: name(template, arg1, arg2, ...);` → テンプレートインスタンス化（引数 2 つ以上）
+    /// - `alias: name { 文... };` → パースエラー（ブロックエイリアスは廃止）
     fn parse_alias_declarations(&mut self, start_pos: usize) -> Vec<LocatedStatement> {
         self.iter.next(); // Alias キーワードを消費
 
@@ -369,19 +366,27 @@ impl<'b: 'a, 'a> StatementBuilder<'b, 'a> {
                 }
             };
 
-            // 名前の直後のトークンで識別子エイリアスかブロックエイリアスかを決定
             match self.iter.peek() {
-                Some((Token::BraceL, _)) => {
-                    // ブロックエイリアス: alias: name { 文... };
-                    let body = self.parse_to_statements_block();
-                    let end_pos = self.current_pos_or(start_pos);
-                    let loc = SourceLocation::new(start_pos, end_pos);
+                Some((Token::BraceL, token_info)) => {
+                    // 廃止したブロックエイリアス: alias: name { 文... };
+                    // 廃止の理由（バグの原因）: ブロックエイリアスの巡回の検知（展開前の同一スコープの DFS）が、
+                    // スコープをまたぐ巡回などを見落とし、展開が止まらずに stack overflow で abort していた。
+                    // 対処（解決策）: ブロックエイリアスを構文ごと廃止し、`alias: name { ... };` をパースエラーにする。
+                    let err_idx = self.add_parse_error(
+                        token_info,
+                        "block alias is no longer supported; use func: instead",
+                    );
                     results.push(LocatedStatement {
-                        statement: Statement::AliasBlock(name.to_string(), body),
-                        location: loc,
+                        statement: Statement::Invalid(err_idx),
+                        location: SourceLocation::from_single(start_pos),
                     });
-                    // ブロックエイリアスは単一定義 → ループを抜けてセミコロンを消費
-                    break;
+                    // 本体は括弧の対応を取って読み捨て、後ろの文の解析を続ける
+                    let _ = self.parse_to_statements_block();
+                    // 廃止のエラーは報告済みなので、`;` が無くても（入力の終わり・次の文）エラーを重ねない
+                    if let Some((Token::Semicolon, _)) = self.iter.peek() {
+                        self.iter.next();
+                    }
+                    return results;
                 }
                 Some((Token::ParenthesisL, _)) => {
                     // `(` を消費
@@ -505,8 +510,8 @@ impl<'b: 'a, 'a> StatementBuilder<'b, 'a> {
                     }
                 }
                 Some((_, token_info)) => {
-                    let err_idx = self
-                        .add_parse_error(token_info, "expected '(' or '{' after alias identifier");
+                    let err_idx =
+                        self.add_parse_error(token_info, "expected '(' after alias identifier");
                     results.push(LocatedStatement {
                         statement: Statement::Invalid(err_idx),
                         location: SourceLocation::from_single(start_pos),

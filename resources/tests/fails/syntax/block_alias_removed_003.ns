@@ -1,0 +1,9 @@
+# Error: block alias cycle across scopes (previously aborted with stack overflow) is a syntax error #
+alias: b { 1; };
+alias: a { b(); };
+func: __main() {
+  if: 1 {
+    alias: b { a(); };
+    __puti(b());
+  };
+}

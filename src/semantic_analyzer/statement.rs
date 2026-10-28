@@ -493,9 +493,6 @@ pub(super) fn convert_to_exec_statements(
                 let for_init_empty_constexpr: BTreeMap<String, i64> = BTreeMap::new();
                 // for-init スコープの alias は展開済みのため、空のテーブルを渡す
                 let for_init_empty_alias: BTreeMap<String, String> = BTreeMap::new();
-                // for-init スコープのブロックエイリアスは展開済みのため、空のテーブルを渡す
-                let for_init_empty_block_alias: BTreeMap<String, Vec<LocatedStatement>> =
-                    BTreeMap::new();
                 for_resolver.enter_scope(
                     &init_scope.variable_indices,
                     &init_scope.variable_name_to_var_index,
@@ -503,7 +500,6 @@ pub(super) fn convert_to_exec_statements(
                     &init_scope.identifier_map,
                     &for_init_empty_constexpr,
                     &for_init_empty_alias,
-                    &for_init_empty_block_alias,
                     &init_scope.struct_definitions,
                     &init_scope.struct_name_to_index,
                     false,
@@ -568,9 +564,6 @@ pub(super) fn convert_to_exec_statements(
             }
             Statement::AliasIdentifier(_, _) => {
                 // エイリアスはパス0で処理済み。ExecStatement は生成しない
-            }
-            Statement::AliasBlock(_, _) => {
-                // ブロックエイリアスはパス0で処理済み。ExecStatement は生成しない
             }
             Statement::NamespaceDeclaration(ns_name, body) => {
                 // 名前空間ブロック: スコープを作成せずに本体をフラット化して処理する。

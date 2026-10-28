@@ -19,7 +19,7 @@ pub(super) enum ExecUnit {
 ///
 /// 名前の可視範囲（スコープスタック）とは独立に、「どの実行単位の中か」と
 /// 「その中でループの内側か」を表す。関数宣言と static の初期化子で新しい実行単位に入り、
-/// ブロック（`{}`・`if`・ブロック式・ブロックエイリアスの展開）はそのまま引き継ぐ。
+/// ブロック（`{}`・`if`・ブロック式）はそのまま引き継ぐ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct ExecContext {
     pub unit: ExecUnit,

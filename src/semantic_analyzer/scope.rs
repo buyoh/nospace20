@@ -6,7 +6,6 @@ use crate::{base::CodeParseError, code_parse_error};
 
 use super::exec_context::{ExecContext, ExecUnit};
 use super::types::{Block, IdentifierRef, StructDefinition, ValueType, Variable};
-use crate::tree_parser::LocatedStatement;
 
 /// 関数の解決結果
 ///
@@ -130,7 +129,7 @@ pub(super) enum ScopeType {
     Function {
         func_index: usize,
     },
-    /// ブロックスコープ（`{}`・`if` / `while` / `for` / `repeat` の本体、ブロックエイリアスの展開先）。
+    /// ブロックスコープ（`{}`・`if` / `while` / `for` / `repeat` の本体）。
     /// 関数を宣言でき、その関数は親と共有するグローバル関数表に登録される
     /// （以前は一時的な空の関数表に登録され、呼び出しが別の関数に誤解決されていた）
     Block,
@@ -154,8 +153,6 @@ pub(super) struct ScopeInfo<'a> {
     pub constexpr_table: &'a BTreeMap<String, i64>,
     /// alias テーブル（名前 → ターゲット識別子名）
     pub alias_map: &'a BTreeMap<String, String>,
-    /// ブロックエイリアステーブル（名前 → AST 本体）
-    pub block_alias_map: &'a BTreeMap<String, Vec<LocatedStatement>>,
     /// 構造体定義リスト
     pub struct_definitions: &'a Vec<StructDefinition>,
     /// 構造体名 → インデックス
@@ -258,7 +255,6 @@ impl<'a> ScopeResolver<'a> {
         func_map: &'a BTreeMap<String, Identifier>,
         constexpr_table: &'a BTreeMap<String, i64>,
         alias_map: &'a BTreeMap<String, String>,
-        block_alias_map: &'a BTreeMap<String, Vec<LocatedStatement>>,
         struct_definitions: &'a Vec<StructDefinition>,
         struct_name_to_index: &'a BTreeMap<String, usize>,
         is_function_scope: bool,
@@ -270,7 +266,6 @@ impl<'a> ScopeResolver<'a> {
             func_map,
             constexpr_table,
             alias_map,
-            block_alias_map,
             struct_definitions,
             struct_name_to_index,
             is_function_scope,
@@ -556,18 +551,6 @@ impl<'a> ScopeResolver<'a> {
         let names = self.candidate_names_with_import(name);
         self.find_in_scopes(&names, |scope_info, candidate| {
             scope_info.constexpr_table.get(candidate).copied()
-        })
-    }
-
-    /// ブロックエイリアス名を解決し、AST 本体を返す
-    ///
-    /// 名前空間プレフィックスを考慮した名前でも探索する（import は対象外）。
-    /// スコープスタックを内側から外側へ探索する。
-    /// 見つからない場合は None を返す。
-    pub fn resolve_block_alias(&self, name: &str) -> Option<&Vec<LocatedStatement>> {
-        let names = self.ns_candidate_names(name);
-        self.find_in_scopes(&names, |scope_info, candidate| {
-            scope_info.block_alias_map.get(candidate)
         })
     }
 

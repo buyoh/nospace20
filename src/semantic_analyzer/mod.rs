@@ -33,7 +33,7 @@ mod types;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use alias::{collect_alias_map, collect_block_alias_map, detect_block_alias_cycles};
+use alias::collect_alias_map;
 use analysis_tables::AnalysisTables;
 use constexpr::collect_constexpr_table;
 use return_analysis::{guarantees_return, has_return_statement};
@@ -61,7 +61,7 @@ pub use types::{BuiltinFunctionKind, IdentifierRef, ValueType};
 
 /// ブロック式の解析に使用するヘルパー関数。
 ///
-/// 式 (Expression) の中でブロックスコープが出現する場合（If/Block/ブロックエイリアス呼び出し等）
+/// 式 (Expression) の中でブロックスコープが出現する場合（If/Block 等）
 /// に `analyze_internal_with_parent` を呼び出すための簡易ラッパー。
 ///
 /// 親の関数表を共有するため、ブロック内で宣言した関数も全体の関数表に登録される。
@@ -191,10 +191,6 @@ fn analyze_internal_with_parent(
         }
         alias_map_temp.insert(k, v);
     }
-    // パス0: ブロックエイリアス定義の収集
-    let block_alias_map_temp = collect_block_alias_map(statements, &alias_map_temp)?;
-    // パス0: ブロックエイリアスの巡回参照チェック
-    detect_block_alias_cycles(&block_alias_map_temp, &alias_map_temp)?;
 
     // パス1a: 構造体定義を収集
     collect_struct_declarations(statements, "", &mut scope)?;
@@ -270,7 +266,6 @@ fn analyze_internal_with_parent(
             &temporary_scope.identifier_map,
             &constexpr_table_temp,
             &alias_map_temp,
-            &block_alias_map_temp,
             &temporary_scope.struct_definitions,
             &temporary_scope.struct_name_to_index,
             is_function_scope,
@@ -286,7 +281,6 @@ fn analyze_internal_with_parent(
             &temporary_scope.identifier_map,
             &constexpr_table_temp,
             &alias_map_temp,
-            &block_alias_map_temp,
             &temporary_scope.struct_definitions,
             &temporary_scope.struct_name_to_index,
             is_function_scope,
@@ -379,7 +373,7 @@ fn collect_namespace_info_recursive(
             Statement::ConstexprDeclaration(name, _) => {
                 add_direct_member(direct_members, current_ns, name);
             }
-            Statement::AliasIdentifier(name, _) | Statement::AliasBlock(name, _) => {
+            Statement::AliasIdentifier(name, _) => {
                 add_direct_member(direct_members, current_ns, name);
             }
             Statement::ImportDeclaration {
@@ -791,8 +785,7 @@ fn scan_variable_declarations(
             Statement::FunctionDeclaration(_, _, _, _)
             | Statement::StructDeclaration(_, _)
             | Statement::ConstexprDeclaration(_, _)
-            | Statement::AliasIdentifier(_, _)
-            | Statement::AliasBlock(_, _) => {}
+            | Statement::AliasIdentifier(_, _) => {}
             _ => {}
         }
     }
