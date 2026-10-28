@@ -111,7 +111,7 @@ pub fn run_prologue(
     vm
 }
 
-/// プロローグ実行後の状態を検証する
+/// `run_prologue` の実行後の状態を検証する（`run_prologue` のメモリ初期化を前提に、`old_LHB` = GLOBAL_PTR とする）
 ///
 /// - スタックが `[STACK_SENTINEL, old_LHB]` だけになっていること（引数が残っていない）
 /// - `heap[LHB]` が新しいフレームの先頭で、`old_LHB` と異なること
@@ -130,7 +130,7 @@ pub fn assert_prologue_state(
     let ptr = heap
         .get(&heap_layout::LOCAL_HEAP_BEGIN)
         .copied()
-        .unwrap_or(0);
+        .expect("LOCAL_HEAP_BEGIN should be set");
     assert_ne!(
         ptr, old_lhb,
         "LOCAL_HEAP_BEGIN should point to the new frame"

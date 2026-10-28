@@ -49,7 +49,8 @@ pub trait AllocRuntime {
     /// - `heap[LOCAL_HEAP_BEGIN]` = 新フレーム先頭アドレス
     /// - 引数は `heap[LOCAL_HEAP_BEGIN + arg_offsets[i]]` に格納済み
     /// - `old_context` はエピローグで使用するコンテキスト復元データ。関数本体の実行中ずっと
-    ///   フレーム値の一番下にあり、return の時点で戻り値と d 個の中間値の下にちょうど 1 セル置かれている
+    ///   フレーム値の一番下にあり、return の時点で戻り値と d 個の中間値（d はエピローグの
+    ///   `values_below_return`）の下にちょうど 1 セル置かれている
     fn generate_function_prologue(&self, local_heap_size: i64, arg_offsets: &[i64]) -> WsProgram;
 
     /// 関数エピローグ: フレーム解放 + コンテキスト復元
@@ -57,6 +58,9 @@ pub trait AllocRuntime {
     /// スタック入力: `[..., old_context, v_1, ..., v_d, rv]`（d = `values_below_return`。式の途中の
     /// return で戻り値の下に残っている中間値の個数。通常は 0）
     /// スタック出力: `[..., rv]`
+    ///
+    /// `old_context` は 1 セル固定（実装は深さ d + 3 から Copy で読み、`Slide(d + 1)` で捨てる）。
+    /// `__rt_free` はスタック先頭の `ptr` だけを消費し、その下の値に触れてはならない
     fn generate_function_epilogue(&self, values_below_return: usize) -> WsProgram;
 }
 
@@ -156,7 +160,7 @@ pub(super) fn generate_common_epilogue(values_below_return: usize) -> WsProgram 
     ]);
 
     // 2. LOCAL_HEAP_BEGIN = old_LHB
-    //    (copy depth: 0=&LHB, 1=ptr, 2=rv, 3=v_d, ..., d+2=v_1, d+3=old_LHB)
+    //    (copy depth: 0=&LHB, 1=ptr, 2=rv, 3=v_d, ..., d+2=v_1, d+3=old_LHB。d = 0 では 3=old_LHB)
     prog.extend([
         Instruction::Push(WsNumber(heap_layout::LOCAL_HEAP_BEGIN)),
         Instruction::Copy(WsNumber(old_lhb_depth)),
@@ -167,6 +171,7 @@ pub(super) fn generate_common_epilogue(values_below_return: usize) -> WsProgram 
     ]);
 
     // 3. __rt_free(ptr)
+    //    __rt_free は ptr だけを消費し、その下（old_LHB・中間値・戻り値）に触れない
     prog.extend([
         Instruction::Call(reserved_labels::RT_FREE),
         // スタック: [old_LHB, v_1..v_d, rv]

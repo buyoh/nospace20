@@ -295,7 +295,7 @@ fn test_bump_prologue_one_arg() {
 
 /// 引数 0 個のプロローグで、スタックに old_LHB だけが残る（下の値を捨てない）ことを検証。
 #[test]
-fn test_bump_prologue_no_args_on_vm() {
+fn test_bump_prologue_zero_args() {
     let vm = run_prologue(&BumpAllocRuntime, 2, &[], &[]);
     assert_prologue_state(&vm, &[], &[]);
 }

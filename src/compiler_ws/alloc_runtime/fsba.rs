@@ -498,6 +498,9 @@ impl FsbaFirstFitAllocRuntime {
     }
 
     /// __rt_free サブルーチンを生成
+    ///
+    /// スタック入力: [ptr]、スタック出力: []。ptr より下の値には触れない
+    /// （関数エピローグが戻り値などを ptr の下に置いたまま呼ぶ）
     fn generate_rt_free(&self) -> WsProgram {
         let mut prog = WsProgram::new();
 

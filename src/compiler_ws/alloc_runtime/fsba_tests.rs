@@ -434,7 +434,7 @@ fn test_fsba_prologue_one_arg() {
 
 /// 引数 0 個のプロローグで、スタックに old_LHB だけが残る（下の値を捨てない）ことを検証。
 #[test]
-fn test_fsba_prologue_no_args_on_vm() {
+fn test_fsba_prologue_zero_args() {
     let vm = run_prologue(&FsbaFirstFitAllocRuntime, 2, &[], &[]);
     assert_prologue_state(&vm, &[], &[]);
 }
@@ -457,7 +457,8 @@ fn test_fsba_epilogue_without_values_below_return() {
 }
 
 /// 汎用アロケータが要求サイズを TEMP_PTR に退避しない（スタックの底に置いて Copy で読む）ことを検証。
-/// BUMP・SPLIT の経路を通す。
+/// BUMP・SPLIT の経路を通す。命令数削減の実装方針を守るためのテストで、正しさの検査
+/// （作業用の値がスタックに残らないこと）は `run_alloc_free_sequence` が行う。
 #[test]
 fn test_fsba_general_alloc_does_not_use_temp_ptr() {
     let fsba = FsbaFirstFitAllocRuntime;

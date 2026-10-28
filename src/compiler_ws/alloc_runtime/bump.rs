@@ -72,6 +72,7 @@ impl AllocRuntime for BumpAllocRuntime {
         // __rt_free(ptr)
         // スタック入力: [ptr]
         // スタック出力: []
+        // ptr より下の値には触れない（関数エピローグが戻り値などを ptr の下に置いたまま呼ぶ）
         // heap[LOCAL_HEAP_END] = ptr (LIFO バンプ方式)
         prog.extend([
             Instruction::Label(reserved_labels::RT_FREE),
