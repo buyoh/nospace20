@@ -1,4 +1,5 @@
 use std::{
+    fmt,
     io::{Read, Write},
     iter::repeat,
     process,
@@ -8,7 +9,7 @@ use clap::{Parser, ValueEnum};
 use nospace20::cli_utils::CliCompileArgs;
 use nospace20::{
     compile_source, CodeParseError, CompileProperty, CompileTarget, NospaceError, TargetExtension,
-    TextCode, ValidationError, WsCompileOptions,
+    TextCode, WsCompileOptions,
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -22,6 +23,25 @@ enum CliTarget {
     Ws,
     Mnemonic,
     Json,
+}
+
+/// CLI 引数のバリデーションエラー
+///
+/// ライブラリは未対応のオプションを受け取らないので、CLI 層だけで使う
+#[derive(Debug, Clone)]
+enum ValidationError {
+    /// 未対応の機能（`--target json` など）
+    UnimplementedFeature(String),
+}
+
+impl fmt::Display for ValidationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ValidationError::UnimplementedFeature(feature) => {
+                write!(f, "{} is not yet implemented", feature)
+            }
+        }
+    }
 }
 
 impl TryFrom<CliTarget> for CompileTarget {

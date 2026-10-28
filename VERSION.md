@@ -15,6 +15,7 @@ MINOR
 - Language: Declaring a variable (including a function parameter and a repeat counter) whose name resolves to a constexpr or an alias at that point is now a semantic error (previously the variable could not be referred to by its name, and a repeat counter silently used the aliased variable)
 - Language: `return: value;` inside expressions (e.g. call arguments, operands, indexes), variable initializers, while conditions and namespaces in a function body is now taken into account when inferring the return type (previously the function was inferred as void and failed with `cannot use void expression as a value` when its result was used). Such a function that does not return a value on every path is now a `mixed return types` error, like `if: c { return: 5; };` at the end of a function. A function ending with a namespace whose body returns a value returns int
 - Language: Reference types keep the referenced type: a struct field can be accessed through a reference with `.` (e.g. `let: r@&P(&s); r.f = 4;`), and function parameters and struct fields can have reference types (e.g. `f(r@&P)`, `next@&Node`)
+- Library: Remove `ValidationError`, `NospaceError::Validation` and `CompileStage::Validation` (no longer produced by the library; the nospace20 CLI reports `--target json` with its own error type)
 
 PATCH
 
@@ -27,6 +28,7 @@ PATCH
 - Compiler: The fsba general allocator keeps the requested size on the stack instead of a heap temporary (fewer instructions)
 - whitespace20: Copy with an out-of-range index is now a stack underflow error on every platform (was truncated to a smaller index or trapped on WASM)
 - Language: Indexing an alias of an array (e.g. `alias: y(arr); y[i]`) and casting it to a struct no longer fail with `undefined variable` or silently use an outer array of the same name; indexing a name that resolves to a constexpr is now an error (previously it silently used a hidden variable of the same name)
+- Language: The `mixed return types`, `undefined struct type` (in a variable declaration or a cast) and `circular constexpr reference` semantic errors now report their location
 
 
 ## 4.1.0

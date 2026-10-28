@@ -5,13 +5,11 @@
 
 pub mod compile_error;
 pub mod parse_error;
-pub mod validation_error;
 pub mod ws_error;
 
 #[allow(unused_imports)]
 pub use compile_error::{CompileError, CompileErrorKind};
 pub use parse_error::CodeParseError;
-pub use validation_error::ValidationError;
 pub use ws_error::{WsParseError, WsRuntimeError};
 
 /// コンパイルパイプラインのステージ
@@ -23,7 +21,6 @@ pub enum CompileStage {
     Optimization,
     WsCodeGeneration,
     WsExecution,
-    Validation,
 }
 
 /// 統一エラー型
@@ -40,8 +37,6 @@ pub enum NospaceError {
     WsParse(WsParseError),
     /// Whitespace VM 実行時エラー
     WsRuntime(WsRuntimeError),
-    /// 設定バリデーションエラー
-    Validation(ValidationError),
 }
 
 impl std::fmt::Display for NospaceError {
@@ -59,7 +54,6 @@ impl std::fmt::Display for NospaceError {
             Self::Compile(e) => write!(f, "{}", e),
             Self::WsParse(e) => write!(f, "{}", e),
             Self::WsRuntime(e) => write!(f, "{}", e),
-            Self::Validation(e) => write!(f, "{}", e),
         }
     }
 }
@@ -70,7 +64,6 @@ impl std::error::Error for NospaceError {
             Self::Compile(e) => Some(e),
             Self::WsParse(e) => Some(e),
             Self::WsRuntime(e) => Some(e),
-            Self::Validation(e) => Some(e),
             // Vec<CodeParseError> は単一の source にならない
             Self::Parse(_) => None,
         }
@@ -98,12 +91,6 @@ impl From<WsParseError> for NospaceError {
 impl From<WsRuntimeError> for NospaceError {
     fn from(e: WsRuntimeError) -> Self {
         Self::WsRuntime(e)
-    }
-}
-
-impl From<ValidationError> for NospaceError {
-    fn from(e: ValidationError) -> Self {
-        Self::Validation(e)
     }
 }
 

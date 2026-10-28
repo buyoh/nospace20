@@ -225,12 +225,7 @@ fn evaluate_constexpr_by_name(
     if let Some(&v) = resolved.get(name) {
         return Ok(v);
     }
-    if evaluating.contains(name) {
-        return Err(vec![code_parse_error!(format!(
-            "circular constexpr reference detected: '{}' is part of a cyclic definition",
-            name
-        ))]);
-    }
+    // NOTE: 呼び出し元はすべて raw にある名前で呼ぶので、undefined は防御的な検査
     let expr = match raw.get(name) {
         Some(e) => e.clone(),
         None => {
@@ -240,6 +235,15 @@ fn evaluate_constexpr_by_name(
             ))])
         }
     };
+    if evaluating.contains(name) {
+        return Err(vec![code_parse_error!(
+            expr.location.start,
+            format!(
+                "circular constexpr reference detected: '{}' is part of a cyclic definition",
+                name
+            )
+        )]);
+    }
     let current_ns = name
         .rsplit_once('$')
         .map(|(ns, _)| ns.to_string())

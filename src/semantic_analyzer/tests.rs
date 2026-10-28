@@ -1117,6 +1117,43 @@ fn test_argument_and_local_variable_with_same_name_has_location() {
     assert_eq!(duplicate_name_error_position(source), Some(expected));
 }
 
+/// mixed return types のエラーの位置（文字インデックス）を返す。それ以外のエラーなら panic
+fn mixed_return_error_position(source: &str) -> Option<usize> {
+    let errors = match analyze_source(source) {
+        Ok(_) => panic!("expected a mixed return types error: {}", source),
+        Err(errors) => errors,
+    };
+    assert_eq!(errors.len(), 1, "{}", source);
+    assert!(
+        errors[0].message.contains("mixed return types"),
+        "{}: {}",
+        source,
+        errors[0].message
+    );
+    errors[0].code_pointer
+}
+
+#[test]
+fn test_mixed_return_types_has_function_location() {
+    let source = "func: __main() {} func: f() { if: 1 { return: 1; }; }";
+    let expected = source.find("func: f").unwrap();
+    assert_eq!(mixed_return_error_position(source), Some(expected));
+}
+
+#[test]
+fn test_mixed_return_types_with_int_annotation_has_function_location() {
+    let source = "func: __main() {} func: f()@int { if: 1 { return: 1; }; }";
+    let expected = source.find("func: f").unwrap();
+    assert_eq!(mixed_return_error_position(source), Some(expected));
+}
+
+#[test]
+fn test_mixed_return_types_in_namespace_has_function_location() {
+    let source = "func: __main() {} namespace: N { func: f() { if: 1 { return: 1; }; } }";
+    let expected = source.find("func: f").unwrap();
+    assert_eq!(mixed_return_error_position(source), Some(expected));
+}
+
 /// `__main` の式文を順に返す（変数の初期化の代入文を含む）
 fn main_expressions(program: &Program) -> Vec<&LocatedExecExpression> {
     let main = program.get_function("__main").expect("__main must exist");
@@ -1325,5 +1362,62 @@ fn test_has_return_statement_skips_other_functions() {
             "return must not be counted in: {}",
             body
         );
+    }
+}
+
+/// エラーが 1 件以上あり、先頭が `message` を含むことを確かめて、その位置（文字インデックス）を返す
+fn first_error_position(source: &str, message: &str) -> Option<usize> {
+    let errors = match analyze_source(source) {
+        Ok(_) => panic!("expected an error '{}': {}", message, source),
+        Err(errors) => errors,
+    };
+    assert!(
+        errors[0].message.contains(message),
+        "{}: {}",
+        source,
+        errors[0].message
+    );
+    errors[0].code_pointer
+}
+
+#[test]
+fn test_undefined_struct_type_in_variable_declaration_has_location() {
+    let source = "func: __main() { let: x@Undef; }";
+    let expected = source.find("let: x").unwrap();
+    assert_eq!(
+        first_error_position(source, "undefined struct type 'Undef'"),
+        Some(expected)
+    );
+}
+
+#[test]
+fn test_undefined_struct_type_in_cast_has_location() {
+    let source = "func: __main() { let: x(1); x = (x)@Undef; }";
+    let position = first_error_position(source, "undefined struct type 'Undef'")
+        .expect("the cast error must have a location");
+    // キャスト式の範囲（`(x)@Undef`）のどこか
+    let cast_start = source.find("(x)@Undef").unwrap();
+    assert!(
+        (cast_start..cast_start + "(x)@Undef".len()).contains(&position),
+        "{}",
+        position
+    );
+}
+
+#[test]
+fn test_circular_constexpr_has_definition_location() {
+    let source = "constexpr: a(b); constexpr: b(a); func: __main() {}";
+    let errors = match analyze_source(source) {
+        Ok(_) => panic!("expected a circular constexpr error"),
+        Err(errors) => errors,
+    };
+    assert!(!errors.is_empty());
+    for e in &errors {
+        assert!(
+            e.message.contains("circular constexpr reference"),
+            "{}",
+            e.message
+        );
+        assert!(e.code_pointer.is_some(), "{}", e.message);
     }
 }

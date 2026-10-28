@@ -148,15 +148,8 @@ fn analyze_internal_with_parent(
                 Some(spec @ TypeSpec::Ref(_)) => {
                     let parent = parent_resolver
                         .expect("internal error: a function body must have a parent resolver");
-                    expression::resolve_type_spec(spec, parent).map_err(|errors| {
-                        errors
-                            .into_iter()
-                            .map(|mut e| {
-                                e.code_pointer.get_or_insert(declaration_location);
-                                e
-                            })
-                            .collect::<Vec<_>>()
-                    })?
+                    expression::resolve_type_spec(spec, parent)
+                        .map_err(|errors| with_default_location(errors, declaration_location))?
                 }
                 _ => ValueType::Int,
             };
@@ -192,14 +185,16 @@ fn analyze_internal_with_parent(
     let constexpr_table_temp = collect_constexpr_table(statements, &import_bundle.import_table)?;
     // パス0: alias（識別子エイリアス）定義の収集
     let mut alias_map_temp = collect_alias_map(statements)?;
-    for (k, v) in import_bundle.export_aliases {
+    // NOTE: 防御的な検査。collect_import_bundle が同じ名前空間の直接のメンバー（alias を含む）との
+    // 衝突を「conflicts with existing declaration」として先に報告するため、ここには到達しない
+    for (k, export) in import_bundle.export_aliases {
         if alias_map_temp.contains_key(&k) {
-            return Err(vec![code_parse_error!(format!(
-                "semantic error: duplicate alias definition '{}'",
-                k
-            ))]);
+            return Err(vec![code_parse_error!(
+                export.location,
+                format!("semantic error: duplicate alias definition '{}'", k)
+            )]);
         }
-        alias_map_temp.insert(k, v);
+        alias_map_temp.insert(k, export.target);
     }
 
     // パス1a: 構造体定義を収集
@@ -352,8 +347,27 @@ struct ImportDecl {
 struct ImportBundle {
     /// 名前空間 → import された名前 → 完全修飾名（`ScopeResolver.import_table` と同じ形）
     import_table: BTreeMap<String, BTreeMap<String, String>>,
-    /// export された完全修飾名 → import 元の完全修飾名
-    export_aliases: BTreeMap<String, String>,
+    /// export された完全修飾名 → import 元
+    export_aliases: BTreeMap<String, ExportAlias>,
+}
+
+/// `export import` で export された名前の import 元
+struct ExportAlias {
+    /// import 元の完全修飾名
+    target: String,
+    /// export した `import` 文の開始文字インデックス（エラー位置に使う）
+    location: usize,
+}
+
+/// 位置の無いエラーに `location`（文字インデックス）を付ける。位置のあるエラーはそのまま
+fn with_default_location(errors: Vec<CodeParseError>, location: usize) -> Vec<CodeParseError> {
+    errors
+        .into_iter()
+        .map(|mut e| {
+            e.code_pointer.get_or_insert(location);
+            e
+        })
+        .collect()
 }
 
 fn ns_prefix(ns: &str) -> String {
@@ -472,7 +486,7 @@ fn collect_import_bundle(
     );
 
     let mut import_table: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
-    let mut export_aliases: BTreeMap<String, String> = BTreeMap::new();
+    let mut export_aliases: BTreeMap<String, ExportAlias> = BTreeMap::new();
     let mut seen_imports: BTreeSet<(String, String)> = BTreeSet::new();
     let mut errors: Vec<CodeParseError> = Vec::new();
 
@@ -563,7 +577,7 @@ fn collect_import_bundle(
             if imp.is_export {
                 let exported_key = format!("{}{}", ns_prefix(&imp.current_ns), member);
                 if let Some(existing) = export_aliases.get(exported_key.as_str()) {
-                    if existing != &imported_full {
+                    if existing.target != imported_full {
                         errors.push(code_parse_error!(
                             imp.location,
                             format!(
@@ -574,7 +588,13 @@ fn collect_import_bundle(
                     }
                     continue;
                 }
-                export_aliases.insert(exported_key, imported_full);
+                export_aliases.insert(
+                    exported_key,
+                    ExportAlias {
+                        target: imported_full,
+                        location: imp.location,
+                    },
+                );
             }
         }
     }
@@ -622,10 +642,13 @@ fn scan_function_declarations(
                     match spec {
                         TypeSpec::Int => {
                             if has_ret && !guarantees_return(body) {
-                                return Err(vec![code_parse_error!(format!(
-                                    "semantic error: function '{}' has mixed return types (return in some paths but not all)",
-                                    mangled_name
-                                ))]);
+                                return Err(vec![code_parse_error!(
+                                    located_stat.location.start,
+                                    format!(
+                                        "semantic error: function '{}' has mixed return types (return in some paths but not all)",
+                                        mangled_name
+                                    )
+                                )]);
                             }
                             if !has_ret {
                                 return Err(vec![code_parse_error!(
@@ -662,10 +685,13 @@ fn scan_function_declarations(
                     }
                 } else {
                     if has_ret && !guarantees_return(body) {
-                        return Err(vec![code_parse_error!(format!(
-                            "semantic error: function '{}' has mixed return types (return in some paths but not all)",
-                            mangled_name
-                        ))]);
+                        return Err(vec![code_parse_error!(
+                            located_stat.location.start,
+                            format!(
+                                "semantic error: function '{}' has mixed return types (return in some paths but not all)",
+                                mangled_name
+                            )
+                        )]);
                     }
                     if has_ret {
                         ValueType::Int
@@ -730,7 +756,9 @@ fn scan_variable_declarations(
                     None => None,
                 };
                 let value_type = if let Some(spec) = type_annot {
-                    resolve_value_type(spec, scope)?
+                    resolve_value_type(spec, scope).map_err(|errors| {
+                        with_default_location(errors, located_stat.location.start)
+                    })?
                 } else if let Some(size) = effective_array_size {
                     ValueType::Array(Box::new(ValueType::Int), size)
                 } else {

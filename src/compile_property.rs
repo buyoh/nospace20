@@ -2,8 +2,6 @@
 //!
 //! CLI 引数から構築され、各処理段階に渡される設定情報。
 
-use std::fmt;
-
 use crate::WsOutputFormat;
 
 /// 言語サブセット
@@ -46,25 +44,6 @@ pub enum TargetExtension {
     /// メモリアロケータ拡張
     Alloc,
 }
-
-/// コンパイルオプションのバリデーションエラー
-#[derive(Debug, Clone)]
-pub enum ValidationError {
-    /// 未対応の機能（CLI の `--target json` など）
-    UnimplementedFeature(String),
-}
-
-impl fmt::Display for ValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ValidationError::UnimplementedFeature(feature) => {
-                write!(f, "{} is not yet implemented", feature)
-            }
-        }
-    }
-}
-
-impl std::error::Error for ValidationError {}
 
 /// コンパイルプロパティ
 ///

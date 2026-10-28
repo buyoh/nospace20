@@ -30,9 +30,7 @@ pub mod cli_utils;
 #[cfg(feature = "wasm")]
 mod wasm_api;
 
-pub use compile_property::{
-    CompileProperty, CompileTarget, LanguageStd, TargetExtension, ValidationError,
-};
+pub use compile_property::{CompileProperty, CompileTarget, LanguageStd, TargetExtension};
 pub use optimizer::OptimizationOptions;
 
 pub fn parse_to_tokens(text: &String) -> Result<Vec<PrettyToken>, Vec<CodeParseError>> {

@@ -17,6 +17,7 @@ use super::{
         Block, BuiltinFunctionKind, ConditionMode, ExecExpression, IdentifierRef,
         LocatedExecExpression, StructField, ValueType,
     },
+    with_default_location,
 };
 
 /// void 型の式が値として使われている場合にエラーを返す
@@ -354,7 +355,8 @@ pub(super) fn convert_to_exec_expression_with_resolver(
             ))
         }
         Expression::TypeAnnotation(inner_expr, type_spec) => {
-            let expected_type = resolve_type_spec(type_spec, parent_resolver)?;
+            let expected_type = resolve_type_spec(type_spec, parent_resolver)
+                .map_err(|errors| with_default_location(errors, loc.start))?;
             let actual_expr =
                 convert_to_exec_expression_with_resolver(inner_expr, parent_resolver, tables)?;
             let actual_type = actual_expr.infer_type(tables.functions.return_types());
