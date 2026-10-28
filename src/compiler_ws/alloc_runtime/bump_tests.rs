@@ -1,5 +1,7 @@
 use super::*;
-use crate::compiler_ws::alloc_runtime::test_helpers::{run_alloc_free_sequence, AllocOp};
+use crate::compiler_ws::alloc_runtime::test_helpers::{
+    assert_prologue_state, run_alloc_free_sequence, run_prologue, AllocOp,
+};
 
 #[test]
 fn test_bump_memory_init_produces_instructions() {
@@ -266,4 +268,29 @@ fn test_bump_reuse_loop_heap_stable() {
         heap_layout::GLOBAL_PTR + 5,
         "LOCAL_HEAP_END should remain stable after LIFO alloc/free loop"
     );
+}
+
+// ===== プロローグの引数コピー =====
+
+/// 引数 3 個・単調でないオフセットで、各引数がフレームの正しい位置に入り、スタックに old_LHB だけが残ることを検証。
+#[test]
+fn test_bump_prologue_copies_args_with_unordered_offsets() {
+    let args = [11, 22, 33];
+    let offsets = [2, 0, 1];
+    let vm = run_prologue(&BumpAllocRuntime, 4, &args, &offsets);
+    assert_prologue_state(&vm, &args, &offsets);
+}
+
+/// 引数 1 個のプロローグで、引数がフレームに入りスタックに old_LHB だけが残ることを検証。
+#[test]
+fn test_bump_prologue_one_arg() {
+    let vm = run_prologue(&BumpAllocRuntime, 2, &[55], &[1]);
+    assert_prologue_state(&vm, &[55], &[1]);
+}
+
+/// 引数 0 個のプロローグで、スタックに old_LHB だけが残る（下の値を捨てない）ことを検証。
+#[test]
+fn test_bump_prologue_no_args_on_vm() {
+    let vm = run_prologue(&BumpAllocRuntime, 2, &[], &[]);
+    assert_prologue_state(&vm, &[], &[]);
 }

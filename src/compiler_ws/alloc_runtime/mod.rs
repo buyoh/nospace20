@@ -42,7 +42,7 @@ pub trait AllocRuntime {
 
     /// 関数プロローグ: 引数コピー + フレーム確保
     ///
-    /// スタック入力: `[..., arg(n-1), ..., arg(0)]`
+    /// スタック入力: `[..., args[0], ..., args[n-1]]`（先頭は `args[n-1]`）
     /// スタック出力: `[..., old_context]`
     ///
     /// 呼び出し後:
@@ -63,14 +63,14 @@ pub trait AllocRuntime {
 /// 両アロケータで `__rt_alloc` / `__rt_free` サブルーチン経由のフレーム管理フローは同一であるため、
 /// ここで共通化する。
 ///
-/// スタック入力: `[..., arg(n-1), ..., arg(0)]`
+/// スタック入力: `[..., args[0], ..., args[n-1]]`（呼び出し側が `args[0]` から積むため、先頭は `args[n-1]`）
 /// スタック出力: `[..., old_LHB]`
 pub(super) fn generate_common_prologue(local_heap_size: i64, arg_offsets: &[i64]) -> WsProgram {
     let mut prog = WsProgram::new();
+    let arg_count = arg_offsets.len();
 
     // 1. 現在の LOCAL_HEAP_BEGIN をスタックに退避（old_context）
-    //    引数の下に配置するため、先に退避してから引数を処理する
-    //    スタック: [arg(n-1), ..., arg(0)] → [arg(n-1), ..., arg(0), old_LHB]
+    //    スタック: [args[0], ..., args[n-1]] → [args[0], ..., args[n-1], old_LHB]
     prog.extend([
         Instruction::Push(WsNumber(heap_layout::LOCAL_HEAP_BEGIN)),
         Instruction::Retrieve,
@@ -83,7 +83,28 @@ pub(super) fn generate_common_prologue(local_heap_size: i64, arg_offsets: &[i64]
         Instruction::Call(reserved_labels::RT_ALLOC),
     ]);
 
-    // 3. LOCAL_HEAP_BEGIN = ptr
+    // 3. 引数を heap[ptr + offset] にコピー
+    //    ptr をスタックに残したまま、引数をスタックから Copy で読む。引数はコピー中に
+    //    スタックから消えないため、args[i] の深さはループ中で変わらない。
+    //    スタック: [args[0], ..., args[n-1], old_LHB, ptr, addr] で
+    //    addr = 0, ptr = 1, old_LHB = 2, args[n-1] = 3, args[i] = n + 2 - i
+    for (i, offset) in arg_offsets.iter().enumerate() {
+        // 引数の個数は意味解析を通ったソースの引数リストの長さで、i64 に収まる
+        let depth = i64::try_from(arg_count + 2 - i).expect("argument count fits in i64");
+        prog.extend([
+            Instruction::Duplicate,
+            Instruction::Push(WsNumber(*offset)),
+            Instruction::Add,
+            // スタック: [..., old_LHB, ptr, ptr+offset]
+            Instruction::Copy(WsNumber(depth)),
+            // スタック: [..., old_LHB, ptr, ptr+offset, args[i]]
+            Instruction::Store,
+            // heap[ptr+offset] = args[i]
+            // スタック: [..., old_LHB, ptr]
+        ]);
+    }
+
+    // 4. LOCAL_HEAP_BEGIN = ptr
     //    スタック: [..., old_LHB, ptr] → [..., old_LHB]
     prog.extend([
         Instruction::Push(WsNumber(heap_layout::LOCAL_HEAP_BEGIN)),
@@ -93,30 +114,11 @@ pub(super) fn generate_common_prologue(local_heap_size: i64, arg_offsets: &[i64]
         // heap[LHB] = ptr
     ]);
 
-    // 4. 引数を heap[LOCAL_HEAP_BEGIN + offset] にコピー
-    //    スタック: [arg(n-1), ..., arg(0), old_LHB]
-    //    old_LHB は引数の下に位置しているが、スタック上では引数が先に
-    //    push され、old_LHB が後から push されている。
-    //    引数コピーには swap で old_LHB を一時退避して引数にアクセスする。
-    //    引数は offset の逆順（スタックトップから: arg(0) の offset が最後）で処理する。
-    //
-    //    ただし old_LHB はスタックトップにあるため、各引数の処理時に swap が必要。
-    for offset in arg_offsets.iter().rev() {
-        // スタック: [..., arg_i, old_LHB]
-        prog.extend([
-            Instruction::Swap,
-            // スタック: [..., old_LHB, arg_i]
-            Instruction::Push(WsNumber(*offset)),
-            Instruction::Push(WsNumber(heap_layout::LOCAL_HEAP_BEGIN)),
-            Instruction::Retrieve,
-            Instruction::Add,
-            // スタック: [..., old_LHB, arg_i, LHB+offset]
-            Instruction::Swap,
-            // スタック: [..., old_LHB, LHB+offset, arg_i]
-            Instruction::Store,
-            // heap[LHB+offset] = arg_i
-            // スタック: [..., old_LHB]
-        ]);
+    // 5. 引数を捨てる
+    //    スタック: [..., args[0], ..., args[n-1], old_LHB] → [..., old_LHB]
+    if arg_count > 0 {
+        let count = i64::try_from(arg_count).expect("argument count fits in i64");
+        prog.push(Instruction::Slide(WsNumber(count)));
     }
 
     // スタック出力: [..., old_LHB]

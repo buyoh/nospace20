@@ -1,6 +1,6 @@
 use super::*;
 use crate::compiler_ws::alloc_runtime::test_helpers::{
-    run_alloc_free_sequence, slot_addr, AllocOp,
+    assert_prologue_state, run_alloc_free_sequence, run_prologue, slot_addr, AllocOp,
 };
 
 #[test]
@@ -407,4 +407,29 @@ fn test_fsba_general_alloc_skips_small_block() {
     // ALLOC_HEAP_TOP: 13 → 74 → 115 のまま伸びない
     let aht = heap.get(&heap_layout::ALLOC_HEAP_TOP).copied().unwrap_or(0);
     assert_eq!(aht, 115);
+}
+
+// ===== プロローグの引数コピー =====
+
+/// 引数 3 個・単調でないオフセットで、各引数がフレームの正しい位置に入り、スタックに old_LHB だけが残ることを検証。
+#[test]
+fn test_fsba_prologue_copies_args_with_unordered_offsets() {
+    let args = [11, 22, 33];
+    let offsets = [2, 0, 1];
+    let vm = run_prologue(&FsbaFirstFitAllocRuntime, 4, &args, &offsets);
+    assert_prologue_state(&vm, &args, &offsets);
+}
+
+/// 引数 1 個のプロローグで、引数がフレームに入りスタックに old_LHB だけが残ることを検証。
+#[test]
+fn test_fsba_prologue_one_arg() {
+    let vm = run_prologue(&FsbaFirstFitAllocRuntime, 2, &[55], &[1]);
+    assert_prologue_state(&vm, &[55], &[1]);
+}
+
+/// 引数 0 個のプロローグで、スタックに old_LHB だけが残る（下の値を捨てない）ことを検証。
+#[test]
+fn test_fsba_prologue_no_args_on_vm() {
+    let vm = run_prologue(&FsbaFirstFitAllocRuntime, 2, &[], &[]);
+    assert_prologue_state(&vm, &[], &[]);
 }

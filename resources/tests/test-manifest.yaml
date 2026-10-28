@@ -437,6 +437,11 @@ tests:
     path: functions/func_args_001
     comment: "Function with arguments"
 
+  - name: test_functions_func_args_002
+    type: success
+    path: functions/func_args_002
+    comment: "Functions with four or more arguments"
+
   - name: test_functions_func_return_001
     type: success
     path: functions/func_return_001

@@ -1,0 +1,19 @@
+# 引数 4 個以上の関数: 各引数が正しい位置に渡ることを確認 #
+func: weigh5(a, b, c, d, e) {
+  let: local;
+  local = 1;
+  return: a * 10000 + b * 1000 + c * 100 + d * 10 + e + local - 1;
+}
+
+func: sub4(a, b, c, d) {
+  return: ((a - b) - c) - d;
+}
+
+func: __main() {
+  __assert(weigh5(1, 2, 3, 4, 5) == 12345);
+  __assert(weigh5(5, 4, 3, 2, 1) == 54321);
+  __assert(sub4(100, 1, 20, 3) == 76);
+  # 引数の評価中に別の関数を呼ぶ #
+  __assert(weigh5(sub4(10, 1, 2, 3), 0, sub4(9, 0, 0, 0), 0, 7) == 40907);
+  __trace(0);
+}
