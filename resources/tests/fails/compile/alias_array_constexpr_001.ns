@@ -1,0 +1,6 @@
+# constexpr を指す alias への添字 #
+constexpr: C(3);
+func: __main() {
+  alias: y(C);
+  __puti(y[0]);
+}

@@ -1,0 +1,5 @@
+# 同じスコープの constexpr と同名の変数の宣言（constexpr は宣言の後にあってもよい） #
+func: __main() {
+  let: C(5);
+  constexpr: C(3);
+}

@@ -1,0 +1,7 @@
+# 異なる struct の参照で参照型の変数を初期化する #
+struct: P(f);
+struct: Q(f);
+func: __main() {
+  let: t@Q(1);
+  let: r@&P(&t);
+}

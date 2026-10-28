@@ -1,0 +1,8 @@
+# 内側の constexpr に隠れた配列への添字 #
+func: __main() {
+  let: a[3]([7, 8, 9]);
+  {
+    constexpr: a(1);
+    __puti(a[1]);
+  };
+}

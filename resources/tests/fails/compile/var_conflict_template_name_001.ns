@@ -1,0 +1,11 @@
+# テンプレートの本体でテンプレート名と同名の変数を宣言する（自己再帰のために挿入される alias と衝突する） #
+func: tmpl(x), alias: constexpr: n {
+  let: tmpl(x + n);
+  return: x;
+}
+
+alias: inst(tmpl, 1);
+
+func: __main() {
+  __puti(inst(5));
+}

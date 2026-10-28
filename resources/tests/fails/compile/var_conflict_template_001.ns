@@ -1,0 +1,11 @@
+# テンプレートの alias パラメータと同名の変数を本体で宣言する #
+func: add_base(x), alias: constexpr: n {
+  let: n(x);
+  return: n;
+}
+
+alias: add_one(add_base, 1);
+
+func: __main() {
+  __puti(add_one(5));
+}

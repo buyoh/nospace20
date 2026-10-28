@@ -1,0 +1,8 @@
+# 内側の constexpr に隠れた final 配列の要素への代入 #
+func: __main() {
+  final: a[3]([7, 8, 9]);
+  {
+    constexpr: a(1);
+    a[0] = 5;
+  };
+}

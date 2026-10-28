@@ -1,0 +1,8 @@
+# import した constexpr と同名の変数 #
+namespace: N {
+  constexpr: s(1);
+}
+import: N;
+func: __main() {
+  let: s(5);
+}

@@ -1,0 +1,9 @@
+# 外側の alias と同名の関数の引数 #
+let: g(1);
+alias: a(g);
+func: f(a) {
+  return: a;
+}
+func: __main() {
+  __puti(f(2));
+}

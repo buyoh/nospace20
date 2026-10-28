@@ -1,0 +1,8 @@
+# 参照の参照から . でフィールドにアクセスできない #
+struct: P(f);
+func: __main() {
+  let: s@P(1);
+  let: r@&P(&s);
+  let: rr@&&P(&r);
+  __puti(rr.f);
+}

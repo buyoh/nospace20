@@ -7,10 +7,13 @@ TODO: Update Cargo.toml.
 MAJOR
 
 - Language: Remove block aliases (`alias: name { ... };`); defining one is now a syntax error. Use `func:` instead. Identifier aliases and template instantiation are unchanged
+- Language: Dereferencing a reference to a struct (`*r` with `r@&P`) yields the struct value instead of its first field; initializing or assigning a reference from a reference of a different type (including `&arr[0]` to `&P` without a cast) is a type mismatch; a reference type to an undefined struct (or to a struct declared in a namespace, a known limitation) is an error (previously all of these were accepted because reference types were treated as int)
 
 MINOR
 
 - whitespace20: Support the Slide instruction (Whitespace v0.3). A negative argument is a stack underflow error (reserved)
+- Language: Declaring a variable (including a function parameter and a repeat counter) whose name resolves to a constexpr or an alias at that point is now a semantic error (previously the variable could not be referred to by its name, and a repeat counter silently used the aliased variable)
+- Language: Reference types keep the referenced type: a struct field can be accessed through a reference with `.` (e.g. `let: r@&P(&s); r.f = 4;`), and function parameters and struct fields can have reference types (e.g. `f(r@&P)`, `next@&Node`)
 
 PATCH
 
@@ -19,6 +22,7 @@ PATCH
 - Compiler: An assignment used as a value (e.g. `y = (a[i] = v)`) no longer evaluates the index, the dereferenced address or the struct base of the target twice (side effects ran twice)
 - Compiler: Use the Slide instruction to drop temporary values in the fsba allocator and in mid-expression return (fewer instructions; the output requires a Whitespace v0.3 interpreter, as it already did for Copy in the fsba allocator)
 - whitespace20: Copy with an out-of-range index is now a stack underflow error on every platform (was truncated to a smaller index or trapped on WASM)
+- Language: Indexing an alias of an array (e.g. `alias: y(arr); y[i]`) and casting it to a struct no longer fail with `undefined variable` or silently use an outer array of the same name; indexing a name that resolves to a constexpr is now an error (previously it silently used a hidden variable of the same name)
 
 
 ## 4.1.0

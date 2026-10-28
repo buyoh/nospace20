@@ -1,0 +1,4 @@
+# 参照型の参照先が未定義の struct #
+func: __main() {
+  let: r@&Undef(0);
+}

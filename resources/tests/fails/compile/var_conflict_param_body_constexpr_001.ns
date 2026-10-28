@@ -1,0 +1,8 @@
+# 関数の本体の constexpr と同名の引数 #
+func: f(n) {
+  constexpr: n(3);
+  return: n;
+}
+func: __main() {
+  __puti(f(7));
+}

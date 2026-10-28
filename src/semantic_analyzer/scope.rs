@@ -26,6 +26,23 @@ pub(super) enum Identifier {
     Variable(VariableIndex),
 }
 
+/// 変数以外の、値として使える名前の種類（変数名の衝突の検査に使う）
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum NonVariableBinding {
+    Alias,
+    Constexpr,
+}
+
+impl NonVariableBinding {
+    /// エラーメッセージに出す種類の名前
+    pub fn kind_name(self) -> &'static str {
+        match self {
+            NonVariableBinding::Alias => "alias",
+            NonVariableBinding::Constexpr => "constexpr",
+        }
+    }
+}
+
 /// デバッグ用シンボルテーブル
 ///
 /// インデックスから識別子名への逆引きを提供する。
@@ -552,6 +569,23 @@ impl<'a> ScopeResolver<'a> {
         self.find_in_scopes(&names, |scope_info, candidate| {
             scope_info.constexpr_table.get(candidate).copied()
         })
+    }
+
+    /// 名前を式に書いたとき、変数より先に alias・constexpr に解決されるならその種類を返す
+    ///
+    /// 探索の順は `Expression::Variable` の変換（alias → constexpr）と同じ。変数名の衝突の検査に使う。
+    /// 巡回 alias はエラーを返す。
+    pub fn find_non_variable_binding(
+        &self,
+        name: &str,
+    ) -> Result<Option<NonVariableBinding>, String> {
+        if self.resolve_alias_chain(name)? != name {
+            return Ok(Some(NonVariableBinding::Alias));
+        }
+        if self.resolve_constexpr(name).is_some() {
+            return Ok(Some(NonVariableBinding::Constexpr));
+        }
+        Ok(None)
     }
 
     /// エイリアス名をチェーン解決して最終的な識別子名を返す

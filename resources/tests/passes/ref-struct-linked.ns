@@ -1,0 +1,26 @@
+# 自己参照する struct（参照型のフィールド）の連結リストを辿る #
+struct: Node(v, next@&Node);
+
+func: show(v) {
+  __puti(v);
+  __putc(10);
+}
+
+func: __main() {
+  let: c@Node(3, 0);
+  let: b@Node(2, &c);
+  let: a@Node(1, &b);
+  show(a.next.next.v);
+  # 参照型のフィールドへの代入 #
+  c.next = 0;
+  let: total(0);
+  let: n@&Node(&a);
+  while: n {
+    total += n.v;
+    n = n.next;
+  };
+  show(total);
+  # 参照型のフィールド経由の書き込み #
+  a.next.v = 20;
+  show(b.v);
+}

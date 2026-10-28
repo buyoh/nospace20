@@ -1,0 +1,8 @@
+# 名前空間の中の変数も、外側の constexpr と同名なら宣言できない #
+constexpr: s(1);
+namespace: N {
+  let: s(9);
+}
+func: __main() {
+  __puti(N$s);
+}

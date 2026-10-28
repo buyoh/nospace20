@@ -1116,3 +1116,150 @@ fn test_argument_and_local_variable_with_same_name_has_location() {
     let expected = source.find("let: a").unwrap();
     assert_eq!(duplicate_name_error_position(source), Some(expected));
 }
+
+/// `__main` の式文を順に返す（変数の初期化の代入文を含む）
+fn main_expressions(program: &Program) -> Vec<&LocatedExecExpression> {
+    let main = program.get_function("__main").expect("__main must exist");
+    main.block
+        .statements
+        .iter()
+        .filter_map(|stmt| match &stmt.statement {
+            ExecStatement::Expression(expr) => Some(expr.as_ref()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// 参照型の変数・演算の型推論（`&` は参照先の型を持ち、`+`・`-` は参照型を保つ）
+#[test]
+fn test_ref_type_inference() {
+    let source = "
+        struct: P(f, g);
+        func: __main() {
+          let: s@P(1, 2);
+          let: x(0);
+          let: arr[3];
+          let: r@&P(&s);
+          &s; &x; &arr;
+          r + 1; 1 + r; r - 1; r - r;
+        }
+    ";
+    let program = analyze_source(source).expect("analyze failed");
+    let exprs = main_expressions(&program);
+    // 変数の初期化の文の後に、7 つの式文が続く
+    let types: Vec<ValueType> = exprs[exprs.len() - 7..]
+        .iter()
+        .map(|e| e.infer_type(&[]))
+        .collect();
+    let ref_p = ValueType::Ref(Box::new(ValueType::Struct(0)));
+    let ref_int = ValueType::Ref(Box::new(ValueType::Int));
+    assert_eq!(
+        types,
+        vec![
+            ref_p.clone(),
+            ref_int.clone(),
+            ref_int,
+            ref_p.clone(),
+            ref_p.clone(),
+            ref_p,
+            ValueType::Int,
+        ]
+    );
+}
+
+/// struct への参照のデリファレンスは struct 型の TypeAssertion に、int への参照は Deref のまま
+#[test]
+fn test_ref_deref_conversion() {
+    let source = "
+        struct: P(f, g);
+        func: __main() {
+          let: s@P(1, 2);
+          let: x(0);
+          let: r@&P(&s);
+          let: q@&int(&x);
+          (*r).f;
+          *q;
+        }
+    ";
+    let program = analyze_source(source).expect("analyze failed");
+    let exprs = main_expressions(&program);
+    let [.., field_expr, deref_int] = exprs.as_slice() else {
+        panic!("__main must have expression statements");
+    };
+    let ExecExpression::StructFieldAccess(base, _, _, _) = &field_expr.expression else {
+        panic!("(*r).f must be a struct field access");
+    };
+    assert!(matches!(
+        &base.expression,
+        ExecExpression::TypeAssertion(_, ValueType::Struct(0))
+    ));
+    assert!(matches!(
+        &deref_int.expression,
+        ExecExpression::Operation1(Operator1::Deref, _)
+    ));
+    assert_eq!(deref_int.infer_type(&[]), ValueType::Int);
+}
+
+/// `r.f` は base の参照を struct 型の TypeAssertion で包んだフィールドアクセスになる
+#[test]
+fn test_ref_field_access_wraps_base() {
+    let source = "
+        struct: P(f, g);
+        func: __main() {
+          let: s@P(1, 2);
+          let: r@&P(&s);
+          r.g;
+        }
+    ";
+    let program = analyze_source(source).expect("analyze failed");
+    let exprs = main_expressions(&program);
+    let field_expr = exprs.last().expect("r.g must be converted");
+    let ExecExpression::StructFieldAccess(base, offset, _, _) = &field_expr.expression else {
+        panic!("r.g must be a struct field access");
+    };
+    assert_eq!(*offset, 1);
+    let ExecExpression::TypeAssertion(inner, ValueType::Struct(0)) = &base.expression else {
+        panic!("the base must be wrapped in a struct type assertion");
+    };
+    assert!(matches!(
+        &inner.expression,
+        ExecExpression::Variable(_, ValueType::Ref(_))
+    ));
+}
+
+/// 型の互換性: int と参照型は相互に可、異なる参照型どうしは不可、配列は値の位置の型（int）にしてから比べる
+#[test]
+fn test_ref_assignable() {
+    let int = ValueType::Int;
+    let ref_p = ValueType::Ref(Box::new(ValueType::Struct(0)));
+    let ref_q = ValueType::Ref(Box::new(ValueType::Struct(1)));
+    let ref_int = ValueType::Ref(Box::new(ValueType::Int));
+    let array = ValueType::Array(Box::new(ValueType::Int), 3);
+    assert!(ref_p.is_assignable_from(&int));
+    assert!(int.is_assignable_from(&ref_p));
+    assert!(ref_p.is_assignable_from(&ref_p));
+    assert!(!ref_p.is_assignable_from(&ref_q));
+    assert!(!ref_p.is_assignable_from(&ref_int));
+    assert!(!int.is_assignable_from(&ValueType::Struct(0)));
+    // 配列の変数の初期化（`let: a@int[3](5)`）は不可。代入は配列を値の位置の型にして比べる
+    assert!(!array.is_assignable_from(&int));
+    assert!(!int.is_assignable_from(&array));
+    assert!(int.is_assignable_from(&array.as_value_type()));
+    assert!(array.as_value_type().is_assignable_from(&ref_int));
+}
+
+/// if/else の型のマージ: 同じスカラーならその型、異なるスカラーなら int、それ以外は void
+#[test]
+fn test_value_type_merge() {
+    let ref_p = ValueType::Ref(Box::new(ValueType::Struct(0)));
+    let ref_q = ValueType::Ref(Box::new(ValueType::Struct(1)));
+    assert_eq!(ref_p.clone().merge(ref_p.clone()), ref_p.clone());
+    assert_eq!(ref_p.clone().merge(ref_q), ValueType::Int);
+    assert_eq!(ref_p.clone().merge(ValueType::Int), ValueType::Int);
+    assert_eq!(ValueType::Int.merge(ValueType::Int), ValueType::Int);
+    assert_eq!(ref_p.merge(ValueType::Void), ValueType::Void);
+    assert_eq!(
+        ValueType::Struct(0).merge(ValueType::Struct(0)),
+        ValueType::Void
+    );
+}

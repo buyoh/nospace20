@@ -1,0 +1,24 @@
+# alias 名の配列の添字アクセス・struct キャスト #
+struct: P(f, g);
+
+func: show(v) {
+  __puti(v);
+  __putc(10);
+}
+
+func: __main() {
+  let: arr[3]([5, 6, 7]);
+  alias: y(arr);
+  alias: z(y);
+  show(y[1]);
+  y[2] = 9;
+  show(arr[2]);
+  let: p(&y[0]);
+  show(*p);
+  # alias のチェーン #
+  show(z[1]);
+  # 配列の struct キャスト #
+  show((y)@P.g);
+  (z)@P.f = 4;
+  show(arr[0]);
+}

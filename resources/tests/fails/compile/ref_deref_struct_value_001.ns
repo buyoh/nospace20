@@ -1,0 +1,7 @@
+# struct への参照のデリファレンスは struct の値で、int として使えない #
+struct: P(f);
+func: __main() {
+  let: s@P(1);
+  let: r@&P(&s);
+  __puti(*r);
+}

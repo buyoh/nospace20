@@ -1,0 +1,11 @@
+# 内側の constexpr が外側の変数と同名なのは許す（内側が優先） #
+func: __main() {
+  let: x(1);
+  {
+    constexpr: x(2);
+    __puti(x);
+    __putc(10);
+  };
+  __puti(x);
+  __putc(10);
+}

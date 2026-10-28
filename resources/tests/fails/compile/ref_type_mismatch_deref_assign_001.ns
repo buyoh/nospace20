@@ -1,0 +1,10 @@
+# デリファレンスした左辺（&P）に異なる参照型を代入する #
+struct: P(f);
+func: __main() {
+  let: s@P(1);
+  let: x(0);
+  let: r@&P(&s);
+  let: rr@&&P(&r);
+  let: z@&int(&x);
+  *rr = z;
+}

@@ -1,0 +1,9 @@
+# 異なる struct の参照を参照型の変数に代入する #
+struct: P(f);
+struct: Q(f);
+func: __main() {
+  let: s@P(1);
+  let: t@Q(1);
+  let: r@&P(&s);
+  r = &t;
+}

@@ -71,6 +71,12 @@ pub(super) fn check_not_final_target(
     let resolved_name = resolver
         .resolve_alias_chain(name)
         .map_err(|e| vec![code_parse_error!(location_start, e)])?;
+    // バグ: 内側の constexpr が外側の final 配列を隠す場合（`final: a[3]; { constexpr: a(1); a[0] = 5; }`）に、
+    // 隠れた final 配列を引いて `cannot assign to element of final array` と報告していた。
+    // 解決策: constexpr に解決される名前は変数ではないので検査を飛ばし、左辺の変換で constexpr への代入・添字のエラーを報告させる
+    if resolver.resolve_constexpr(&resolved_name).is_some() {
+        return Ok(());
+    }
     if resolver.is_final_variable(&resolved_name) {
         return Err(vec![code_parse_error!(
             location_start,

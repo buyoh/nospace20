@@ -47,6 +47,11 @@ pub(super) fn convert_to_exec_statements(
         let loc = &located_stat.location;
         match stat {
             Statement::VariableDeclaration(name, init, is_static_explicit, _, _, type_annot) => {
+                // バグ: 名前の解決は alias・constexpr を変数より先に探すため、alias・constexpr と同名の変数を
+                // 宣言しても名前で参照できなかった（`constexpr: C(3); { let: C(5); C }` が 3）。
+                // repeat のカウンタは脱糖された `let:` で隠れた変数を宣言し、条件・`+= 1` は alias の指す先を
+                // 読み書きしていた。解決策: 宣言の時点で、名前が alias・constexpr に解決されるならエラーにする
+                check_variable_name_conflict(resolver, name, loc.start)?;
                 let (var_ref, var_type) =
                     super::expression::resolve_variable_or_error(resolver, name, name, loc.start)?;
                 // static 変数の初期化子は __main の前に実行されるので、新しい実行単位として変換する
@@ -76,7 +81,7 @@ pub(super) fn convert_to_exec_statements(
 
                             for field in &struct_def.fields {
                                 match &field.value_type {
-                                    ValueType::Int => {
+                                    ValueType::Int | ValueType::Ref(_) => {
                                         let expr = args.get(arg_index).ok_or_else(|| {
                                             vec![code_parse_error!(
                                                 loc.start,
@@ -91,6 +96,14 @@ pub(super) fn convert_to_exec_statements(
                                         super::expression::require_int_type(
                                             &exec_expr,
                                             tables.functions.return_types(),
+                                        )?;
+                                        // フィールドの値は、変更前と同じく配列（先頭要素）も受け付ける
+                                        super::expression::check_assignable_type(
+                                            &field.value_type,
+                                            &exec_expr
+                                                .infer_type(tables.functions.return_types())
+                                                .as_value_type(),
+                                            loc.start,
                                         )?;
                                         value_exprs.push(exec_expr);
                                         arg_index += 1;
@@ -139,11 +152,14 @@ pub(super) fn convert_to_exec_statements(
                                                 })?;
                                             let mut nested_index = 0usize;
                                             for nested_field in &nested_def.fields {
-                                                let count = match &nested_field.value_type {
-                                                    ValueType::Array(_, size) => *size,
-                                                    ValueType::Int => 1,
-                                                    _ => 1,
-                                                };
+                                                // 配列のフィールドは要素ごと（要素は int）、それ以外は 1 つの値
+                                                let (count, value_type) =
+                                                    match &nested_field.value_type {
+                                                        ValueType::Array(_, size) => {
+                                                            (*size, ValueType::Int)
+                                                        }
+                                                        other => (1, other.clone()),
+                                                    };
                                                 for _ in 0..count {
                                                     let nested_expr = nested_args
                                                         .get(nested_index)
@@ -162,6 +178,15 @@ pub(super) fn convert_to_exec_statements(
                                                     super::expression::require_int_type(
                                                         &exec_expr,
                                                         tables.functions.return_types(),
+                                                    )?;
+                                                    super::expression::check_assignable_type(
+                                                        &value_type,
+                                                        &exec_expr
+                                                            .infer_type(
+                                                                tables.functions.return_types(),
+                                                            )
+                                                            .as_value_type(),
+                                                        loc.start,
                                                     )?;
                                                     value_exprs.push(exec_expr);
                                                     nested_index += 1;
@@ -305,8 +330,8 @@ pub(super) fn convert_to_exec_statements(
                         && matches!(exec_init.expression, ExecExpression::Factor(0))
                     {
                         // struct default initialization (zeroed)
-                    } else if expected != actual {
-                        return Err(vec![code_parse_error!(loc.start, "type mismatch")]);
+                    } else {
+                        super::expression::check_assignable_type(&expected, &actual, loc.start)?;
                     }
                 }
 
@@ -515,8 +540,7 @@ pub(super) fn convert_to_exec_statements(
                     scope: cond_scope,
                     statements: cond_es,
                 };
-                if infer_block_type(&temp_cond_block, tables.functions.return_types())
-                    != ValueType::Int
+                if !infer_block_type(&temp_cond_block, tables.functions.return_types()).is_scalar()
                 {
                     return Err(vec![code_parse_error!(
                         loc.start,
@@ -600,6 +624,31 @@ pub(super) fn convert_to_exec_statements(
     }
 
     Ok(exec_statements)
+}
+
+/// 変数（関数の引数を含む）の名前が、宣言する位置で alias・constexpr に解決されないか検査する
+///
+/// 解決される場合、その変数は名前で参照できないのでエラーにする。
+pub(super) fn check_variable_name_conflict(
+    resolver: &ScopeResolver,
+    name: &str,
+    location_start: usize,
+) -> Result<(), Vec<CodeParseError>> {
+    let binding = resolver
+        .find_non_variable_binding(name)
+        .map_err(|e| vec![code_parse_error!(location_start, e)])?;
+    match binding {
+        None => Ok(()),
+        Some(kind) => Err(vec![code_parse_error!(
+            location_start,
+            format!(
+                "semantic error: variable '{}' conflicts with {} '{}'",
+                name,
+                kind.kind_name(),
+                name
+            )
+        )]),
+    }
 }
 
 /// `return` を書ける位置かを確かめ、戻り先の関数のグローバルインデックスを返す

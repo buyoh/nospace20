@@ -1,0 +1,17 @@
+# 内側の alias が外側の同名の配列より優先される #
+func: show(v) {
+  __puti(v);
+  __putc(10);
+}
+
+func: __main() {
+  let: a[3]([7, 8, 9]);
+  let: b[3]([1, 2, 3]);
+  {
+    alias: a(b);
+    show(a[1]);
+    a[2] = 0;
+  };
+  show(b[2]);
+  show(a[2]);
+}

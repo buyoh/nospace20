@@ -1,0 +1,8 @@
+# struct の引数は使えない（参照型を使う） #
+struct: P(f);
+func: f(s@P) {
+  __puti(1);
+}
+func: __main() {
+  let: s@P(1);
+}

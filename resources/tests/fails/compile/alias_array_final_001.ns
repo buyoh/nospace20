@@ -1,0 +1,6 @@
+# alias 経由の final 配列の要素への代入 #
+func: __main() {
+  final: a[2]([1, 2]);
+  alias: y(a);
+  y[0] = 5;
+}
