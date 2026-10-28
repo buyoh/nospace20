@@ -1,0 +1,7 @@
+# 関数呼び出しの引数の中の return: 値; #
+func: f(c) {
+  __puti({ if: c { return: 5; }; 0; });
+}
+func: __main() {
+  f(1);
+}

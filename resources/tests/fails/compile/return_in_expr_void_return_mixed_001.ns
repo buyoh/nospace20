@@ -1,0 +1,8 @@
+# 式の中の return: 値; と最後の return:; が混在する #
+func: f(c) {
+  let: a({ if: c { return: 5; }; 0; });
+  return:;
+}
+func: __main() {
+  f(1);
+}

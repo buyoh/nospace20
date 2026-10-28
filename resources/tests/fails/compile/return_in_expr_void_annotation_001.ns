@@ -1,0 +1,7 @@
+# @void の関数の式の中の return: 値; #
+func: f(c) @void {
+  __puti({ if: c { return: 5; }; 0; });
+}
+func: __main() {
+  f(1);
+}

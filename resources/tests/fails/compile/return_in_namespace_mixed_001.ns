@@ -1,0 +1,9 @@
+# 名前空間で終わる関数で、名前空間の中に return しない経路がある #
+func: f(c) {
+  namespace: N {
+    if: c { return: 1; };
+  }
+}
+func: __main() {
+  f(1);
+}

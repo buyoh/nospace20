@@ -13,6 +13,7 @@ MINOR
 
 - whitespace20: Support the Slide instruction (Whitespace v0.3). A negative argument is a stack underflow error (reserved)
 - Language: Declaring a variable (including a function parameter and a repeat counter) whose name resolves to a constexpr or an alias at that point is now a semantic error (previously the variable could not be referred to by its name, and a repeat counter silently used the aliased variable)
+- Language: `return: value;` inside expressions (e.g. call arguments, operands, indexes), variable initializers, while conditions and namespaces in a function body is now taken into account when inferring the return type (previously the function was inferred as void and failed with `cannot use void expression as a value` when its result was used). Such a function that does not return a value on every path is now a `mixed return types` error, like `if: c { return: 5; };` at the end of a function. A function ending with a namespace whose body returns a value returns int
 - Language: Reference types keep the referenced type: a struct field can be accessed through a reference with `.` (e.g. `let: r@&P(&s); r.f = 4;`), and function parameters and struct fields can have reference types (e.g. `f(r@&P)`, `next@&Node`)
 
 PATCH

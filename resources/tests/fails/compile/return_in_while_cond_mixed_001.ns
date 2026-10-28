@@ -1,0 +1,7 @@
+# while の条件の中の return: 値; #
+func: f(c) {
+  while: { if: c { return: 5; }; 0; } { };
+}
+func: __main() {
+  f(1);
+}

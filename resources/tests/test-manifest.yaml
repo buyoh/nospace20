@@ -2761,3 +2761,49 @@ tests:
     type: compile_error
     path: array_init_scalar_001
     comment: "Error: initializing a typed array variable with a single value"
+
+  # return-type-inference-traversal
+  - name: test_return_in_expression_001
+    type: success_io
+    path: return-in-expression
+    comment: "return statements inside expressions, initializers, while conditions and a namespace in a function"
+
+  - name: test_compile_error_return_in_initializer_mixed_001
+    type: compile_error
+    path: return_in_initializer_mixed_001
+    comment: "Error: a return inside a variable initializer without a final return is a mixed return"
+
+  - name: test_compile_error_return_in_argument_mixed_001
+    type: compile_error
+    path: return_in_argument_mixed_001
+    comment: "Error: a return inside a call argument without a final return is a mixed return"
+
+  - name: test_compile_error_return_in_operation_mixed_001
+    type: compile_error
+    path: return_in_operation_mixed_001
+    comment: "Error: a return inside a binary operation without a final return is a mixed return"
+
+  - name: test_compile_error_return_in_while_cond_mixed_001
+    type: compile_error
+    path: return_in_while_cond_mixed_001
+    comment: "Error: a return inside a while condition without a final return is a mixed return"
+
+  - name: test_compile_error_return_in_expr_void_return_mixed_001
+    type: compile_error
+    path: return_in_expr_void_return_mixed_001
+    comment: "Error: a return with a value inside an expression mixed with a final void return"
+
+  - name: test_compile_error_return_in_expr_void_annotation_001
+    type: compile_error
+    path: return_in_expr_void_annotation_001
+    comment: "Error: a return with a value inside an expression of a @void function"
+
+  - name: test_compile_error_return_nested_function_not_counted_001
+    type: compile_error
+    path: return_nested_function_not_counted_001
+    comment: "Error: a return in a nested function does not make the outer function int"
+
+  - name: test_compile_error_return_in_namespace_mixed_001
+    type: compile_error
+    path: return_in_namespace_mixed_001
+    comment: "Error: a function ending with a namespace that does not return on every path is a mixed return"

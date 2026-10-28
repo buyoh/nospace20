@@ -1,0 +1,53 @@
+# 式の中・初期化子の中・while の条件・名前空間の中の return: 値; #
+func: show(v) {
+  __puti(v);
+  __putc(10);
+}
+
+func: in_init(c) {
+  let: a({ if: c { return: 5; }; 0; });
+  return: a + 1;
+}
+
+func: in_arg(c) {
+  show({ if: c { return: 6; }; 0; });
+  return: 1;
+}
+
+func: in_op(c) {
+  let: x(1 + { if: c { return: 7; }; 0; });
+  return: x;
+}
+
+func: in_while_cond(c) {
+  while: { if: c { return: 8; }; 0; } { };
+  return: 2;
+}
+
+func: in_namespace() {
+  namespace: N {
+    return: 9;
+  }
+}
+
+func: in_namespace_if(c) {
+  namespace: M {
+    namespace: L {
+      if: c { return: 7; } else: { return: 8; };
+    }
+  }
+}
+
+func: __main() {
+  show(in_init(1));
+  show(in_init(0));
+  show(in_arg(1));
+  show(in_arg(0));
+  show(in_op(1));
+  show(in_op(0));
+  show(in_while_cond(1));
+  show(in_while_cond(0));
+  show(in_namespace());
+  show(in_namespace_if(1));
+  show(in_namespace_if(0));
+}

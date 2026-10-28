@@ -1,0 +1,7 @@
+# 変数の初期化子の中の return: 値; を見落とさない（最後に return が無いので mixed） #
+func: f(c) {
+  let: a({ if: c { return: 5; }; 0; });
+}
+func: __main() {
+  f(1);
+}

@@ -1,0 +1,10 @@
+# ネストした関数の return: 値; は外側の関数の型に数えない #
+func: f() {
+  func: g() {
+    return: 1;
+  }
+  g();
+}
+func: __main() {
+  __puti(f());
+}

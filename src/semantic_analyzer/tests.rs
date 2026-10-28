@@ -1263,3 +1263,67 @@ fn test_value_type_merge() {
         ValueType::Void
     );
 }
+
+/// ソースの最初の関数宣言の本体を返す（テスト用）
+fn first_function_body(source: &str) -> Vec<LocatedStatement> {
+    let tokens = crate::parse_to_tokens(&source.to_string()).expect("tokenize failed");
+    let tree = crate::parse_to_tree(&tokens).expect("parse failed");
+    tree.into_iter()
+        .find_map(|stmt| match stmt.statement {
+            Statement::FunctionDeclaration(_, _, body, _) => Some(body),
+            _ => None,
+        })
+        .expect("a function declaration must exist")
+}
+
+/// 戻り値の型の推論の走査が、文・式のすべての部分の return: 値; を見つける
+#[test]
+fn test_has_return_statement_finds_nested_returns() {
+    let cases = [
+        "let: a({ return: 1; });",
+        "__puti({ return: 1; });",
+        "let: x(1 + { return: 1; });",
+        "let: x(-{ return: 1; });",
+        "let: x(!{ return: 1; });",
+        "while: { return: 1; } { };",
+        "while: 1 { return: 1; };",
+        "for: { let: i({ return: 1; }); } { 0; } { } { };",
+        "namespace: N { return: 1; }",
+        "if: { return: 1; } { };",
+        "let: a[3]; a[{ return: 1; }];",
+        "let: a[3]([1, { return: 1; }, 3]);",
+        "struct: P(f); let: s@P(struct: P({ return: 1; }));",
+        "({ return: 1; })@int;",
+        "struct: P(f); let: a[2]; (a)@P.f; ({ return: 1; })@P.f;",
+        "struct: P(g@int[2]); let: a[2]; (a)@P.g[{ return: 1; }];",
+    ];
+    for body in cases {
+        let source = format!("func: f() {{ {} }}", body);
+        assert!(
+            return_analysis::has_return_statement(&first_function_body(&source)),
+            "return must be found in: {}",
+            body
+        );
+    }
+}
+
+/// ネストした関数・テンプレートの本体、static の初期化子、値の無い return は数えない
+#[test]
+fn test_has_return_statement_skips_other_functions() {
+    let cases = [
+        "func: g() { return: 1; }",
+        "namespace: N { func: g() { return: 1; } }",
+        "func: g(x), alias: constexpr: n { return: n; }",
+        "static: s({ return: 1; });",
+        "return:;",
+        "let: a(1); __puti(a);",
+    ];
+    for body in cases {
+        let source = format!("func: f() {{ {} }}", body);
+        assert!(
+            !return_analysis::has_return_statement(&first_function_body(&source)),
+            "return must not be counted in: {}",
+            body
+        );
+    }
+}

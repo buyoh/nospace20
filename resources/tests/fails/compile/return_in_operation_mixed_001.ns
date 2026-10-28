@@ -1,0 +1,7 @@
+# 二項演算の中の return: 値; #
+func: f(c) {
+  let: x(1 + { if: c { return: 5; }; 0; });
+}
+func: __main() {
+  f(1);
+}

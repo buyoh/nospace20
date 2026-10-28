@@ -1,0 +1,4 @@
+{
+  "type": "compile_error",
+  "contains": ["has @void but returns a value"]
+}
