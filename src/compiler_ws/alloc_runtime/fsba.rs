@@ -289,51 +289,38 @@ impl FsbaFirstFitAllocRuntime {
     fn generate_general_alloc(&self, prog: &mut WsProgram) {
         prog.push(Instruction::Label(fsba_labels::GENERAL_ALLOC));
         // スタック: [total]
-
-        // total を TEMP_PTR に退避（ループ中に使うため）
-        prog.extend([
-            Instruction::Duplicate,
-            // スタック: [total, total]
-            Instruction::Push(WsNumber(heap_layout::TEMP_PTR)),
-            Instruction::Swap,
-            // スタック: [total, &TEMP, total]
-            Instruction::Store,
-            // heap[TEMP] = total. スタック: [total]
-            Instruction::Discard,
-            // スタック: []
-        ]);
+        // total はスタックの底に置いたまま、ループ中は Copy で読み、戻るときに Slide で捨てる
 
         // prev_next_addr = ALLOC_FREE_HEAD (5)
         prog.push(Instruction::Push(WsNumber(heap_layout::ALLOC_FREE_HEAD)));
-        // スタック: [pna]
+        // スタック: [total, pna]
 
         // === First-Fit ループ ===
         prog.push(Instruction::Label(fsba_labels::GENERAL_ALLOC_LOOP));
-        // スタック: [pna]
+        // スタック: [total, pna]
         prog.extend([
             Instruction::Duplicate,
-            // スタック: [pna, pna]
+            // スタック: [total, pna, pna]
             Instruction::Retrieve,
-            // スタック: [pna, curr]
+            // スタック: [total, pna, curr]
             Instruction::Duplicate,
-            // スタック: [pna, curr, curr]
+            // スタック: [total, pna, curr, curr]
             Instruction::JumpIfZero(fsba_labels::GENERAL_ALLOC_BUMP),
-            // NOT taken: curr != 0. スタック: [pna, curr]
+            // NOT taken: curr != 0. スタック: [total, pna, curr]
         ]);
 
         // curr_size >= total ?
         prog.extend([
             Instruction::Duplicate,
-            // スタック: [pna, curr, curr]
+            // スタック: [total, pna, curr, curr]
             Instruction::Retrieve,
-            // スタック: [pna, curr, curr_size]
-            Instruction::Push(WsNumber(heap_layout::TEMP_PTR)),
-            Instruction::Retrieve,
-            // スタック: [pna, curr, curr_size, total]
+            // スタック: [total, pna, curr, curr_size]
+            Instruction::Copy(WsNumber(3)),
+            // スタック: [total, pna, curr, curr_size, total] (copy depth 3: 0=curr_size, 1=curr, 2=pna, 3=total)
             Instruction::Sub,
-            // スタック: [pna, curr, curr_size - total] = [pna, curr, diff]
+            // スタック: [total, pna, curr, curr_size - total] = [total, pna, curr, diff]
             Instruction::Duplicate,
-            // スタック: [pna, curr, diff, diff]
+            // スタック: [total, pna, curr, diff, diff]
             Instruction::JumpIfNegative(fsba_labels::GENERAL_ALLOC_NEXT),
             // NOT taken: diff >= 0 → found!
             Instruction::Jump(fsba_labels::GENERAL_ALLOC_FOUND),
@@ -341,102 +328,100 @@ impl FsbaFirstFitAllocRuntime {
 
         // === NEXT: 次のブロックへ ===
         prog.push(Instruction::Label(fsba_labels::GENERAL_ALLOC_NEXT));
-        // jn popped diff copy. スタック: [pna, curr, diff]
+        // jn popped diff copy. スタック: [total, pna, curr, diff]
         prog.extend([
             Instruction::Discard,
-            // スタック: [pna, curr]
+            // スタック: [total, pna, curr]
             // new pna = curr + 1 (next ポインタのアドレス)
             Instruction::Push(WsNumber(1)),
             Instruction::Add,
-            // スタック: [pna, curr+1]
+            // スタック: [total, pna, curr+1]
             Instruction::Slide(WsNumber(1)),
-            // スタック: [curr+1] = [new_pna]
+            // スタック: [total, curr+1] = [total, new_pna]
             Instruction::Jump(fsba_labels::GENERAL_ALLOC_LOOP),
         ]);
 
         // === FOUND: ブロック発見 ===
         prog.push(Instruction::Label(fsba_labels::GENERAL_ALLOC_FOUND));
-        // スタック: [pna, curr, diff]
+        // スタック: [total, pna, curr, diff]
         // diff = curr_size - total
         // Check if diff >= SPLIT_MIN_REMAINDER for splitting
         prog.extend([
             Instruction::Duplicate,
-            // スタック: [pna, curr, diff, diff]
+            // スタック: [total, pna, curr, diff, diff]
             Instruction::Push(WsNumber(alloc_spec::SPLIT_MIN_REMAINDER)),
             Instruction::Sub,
-            // スタック: [pna, curr, diff, diff-SPLIT_MIN_REMAINDER]
+            // スタック: [total, pna, curr, diff, diff-SPLIT_MIN_REMAINDER]
             Instruction::JumpIfNegative(fsba_labels::GENERAL_ALLOC_NO_SPLIT),
             // NOT taken: diff >= 2 → split
         ]);
 
         // === SPLIT ===
-        // スタック: [pna, curr, diff]
-        // 0=diff, 1=curr, 2=pna
+        // スタック: [total, pna, curr, diff]
+        // 0=diff, 1=curr, 2=pna, 3=total
         // remainder = curr + total
         prog.extend([
             Instruction::Copy(WsNumber(1)),
-            // スタック: [pna, curr, diff, curr]
-            Instruction::Push(WsNumber(heap_layout::TEMP_PTR)),
-            Instruction::Retrieve,
-            // スタック: [pna, curr, diff, curr, total]
+            // スタック: [total, pna, curr, diff, curr]
+            Instruction::Copy(WsNumber(4)),
+            // スタック: [total, pna, curr, diff, curr, total] (copy depth 4: 0=curr, 1=diff, 2=curr, 3=pna, 4=total)
             Instruction::Add,
-            // スタック: [pna, curr, diff, remainder]
+            // スタック: [total, pna, curr, diff, remainder]
         ]);
 
         // heap[remainder] = diff (remainder block size)
         prog.extend([
             Instruction::Duplicate,
-            // スタック: [pna, curr, diff, rem, rem]
+            // スタック: [total, pna, curr, diff, rem, rem]
             Instruction::Copy(WsNumber(2)),
-            // スタック: [pna, curr, diff, rem, rem, diff] (copy depth 2: 0=rem, 1=rem, 2=diff)
+            // スタック: [total, pna, curr, diff, rem, rem, diff] (copy depth 2: 0=rem, 1=rem, 2=diff)
             Instruction::Store,
-            // heap[rem] = diff. スタック: [pna, curr, diff, rem]
+            // heap[rem] = diff. スタック: [total, pna, curr, diff, rem]
         ]);
 
         // heap[remainder + 1] = heap[curr + 1] (copy next pointer)
         prog.extend([
             Instruction::Duplicate,
-            // スタック: [pna, curr, diff, rem, rem]
+            // スタック: [total, pna, curr, diff, rem, rem]
             Instruction::Push(WsNumber(1)),
             Instruction::Add,
-            // スタック: [pna, curr, diff, rem, rem+1]
+            // スタック: [total, pna, curr, diff, rem, rem+1]
             Instruction::Copy(WsNumber(3)),
-            // スタック: [pna, curr, diff, rem, rem+1, curr] (copy depth 3: 0=rem+1, 1=rem, 2=diff, 3=curr)
+            // スタック: [total, pna, curr, diff, rem, rem+1, curr] (copy depth 3: 0=rem+1, 1=rem, 2=diff, 3=curr)
             Instruction::Push(WsNumber(1)),
             Instruction::Add,
-            // スタック: [pna, curr, diff, rem, rem+1, curr+1]
+            // スタック: [total, pna, curr, diff, rem, rem+1, curr+1]
             Instruction::Retrieve,
-            // スタック: [pna, curr, diff, rem, rem+1, next]
+            // スタック: [total, pna, curr, diff, rem, rem+1, next]
             Instruction::Store,
-            // heap[rem+1] = next. スタック: [pna, curr, diff, rem]
+            // heap[rem+1] = next. スタック: [total, pna, curr, diff, rem]
         ]);
 
         // heap[curr] = total (shrink current block)
         prog.extend([
             Instruction::Copy(WsNumber(2)),
-            // スタック: [pna, curr, diff, rem, curr] (copy depth 2: 0=rem, 1=diff, 2=curr)
-            Instruction::Push(WsNumber(heap_layout::TEMP_PTR)),
-            Instruction::Retrieve,
-            // スタック: [pna, curr, diff, rem, curr, total]
+            // スタック: [total, pna, curr, diff, rem, curr] (copy depth 2: 0=rem, 1=diff, 2=curr)
+            Instruction::Copy(WsNumber(5)),
+            // スタック: [total, pna, curr, diff, rem, curr, total] (copy depth 5: 0=curr, 1=rem, 2=diff, 3=curr, 4=pna, 5=total)
             Instruction::Store,
-            // heap[curr] = total. スタック: [pna, curr, diff, rem]
+            // heap[curr] = total. スタック: [total, pna, curr, diff, rem]
         ]);
 
         // heap[pna] = remainder (link prev to remainder)
         prog.extend([
             Instruction::Copy(WsNumber(3)),
-            // スタック: [pna, curr, diff, rem, pna] (copy depth 3: 0=rem, 1=diff, 2=curr, 3=pna)
+            // スタック: [total, pna, curr, diff, rem, pna] (copy depth 3: 0=rem, 1=diff, 2=curr, 3=pna)
             Instruction::Swap,
-            // スタック: [pna, curr, diff, pna, rem]
+            // スタック: [total, pna, curr, diff, pna, rem]
             Instruction::Store,
-            // heap[pna] = rem. スタック: [pna, curr, diff]
+            // heap[pna] = rem. スタック: [total, pna, curr, diff]
         ]);
 
         // Clean up and return curr + 1
         prog.extend([
             Instruction::Discard,
-            // スタック: [pna, curr]
-            Instruction::Slide(WsNumber(1)),
+            // スタック: [total, pna, curr]
+            Instruction::Slide(WsNumber(2)),
             // スタック: [curr]
             Instruction::Push(WsNumber(1)),
             Instruction::Add,
@@ -446,26 +431,26 @@ impl FsbaFirstFitAllocRuntime {
 
         // === NO SPLIT: ブロック全体を使用 ===
         prog.push(Instruction::Label(fsba_labels::GENERAL_ALLOC_NO_SPLIT));
-        // jn popped diff-2. スタック: [pna, curr, diff]
+        // jn popped diff-2. スタック: [total, pna, curr, diff]
         prog.extend([
             Instruction::Discard,
-            // スタック: [pna, curr]
+            // スタック: [total, pna, curr]
             // heap[pna] = heap[curr + 1] (remove curr from free list)
             Instruction::Duplicate,
-            // スタック: [pna, curr, curr]
+            // スタック: [total, pna, curr, curr]
             Instruction::Push(WsNumber(1)),
             Instruction::Add,
-            // スタック: [pna, curr, curr+1]
+            // スタック: [total, pna, curr, curr+1]
             Instruction::Retrieve,
-            // スタック: [pna, curr, next]
+            // スタック: [total, pna, curr, next]
             Instruction::Copy(WsNumber(2)),
-            // スタック: [pna, curr, next, pna] (copy depth 2: 0=next, 1=curr, 2=pna)
+            // スタック: [total, pna, curr, next, pna] (copy depth 2: 0=next, 1=curr, 2=pna)
             Instruction::Swap,
-            // スタック: [pna, curr, pna, next]
+            // スタック: [total, pna, curr, pna, next]
             Instruction::Store,
-            // heap[pna] = next. スタック: [pna, curr]
+            // heap[pna] = next. スタック: [total, pna, curr]
             // Return curr + 1
-            Instruction::Slide(WsNumber(1)),
+            Instruction::Slide(WsNumber(2)),
             // スタック: [curr]
             Instruction::Push(WsNumber(1)),
             Instruction::Add,
@@ -475,15 +460,11 @@ impl FsbaFirstFitAllocRuntime {
 
         // === BUMP: フリーリストに適合ブロックなし ===
         prog.push(Instruction::Label(fsba_labels::GENERAL_ALLOC_BUMP));
-        // jz popped curr copy. スタック: [pna, curr(=0)]
+        // jz popped curr copy. スタック: [total, pna, curr(=0)]
         prog.extend([
             Instruction::Discard,
-            // スタック: [pna]
+            // スタック: [total, pna]
             Instruction::Discard,
-            // スタック: []
-            // total = heap[TEMP_PTR]
-            Instruction::Push(WsNumber(heap_layout::TEMP_PTR)),
-            Instruction::Retrieve,
             // スタック: [total]
             // block = heap[ALLOC_HEAP_TOP]
             Instruction::Push(WsNumber(heap_layout::ALLOC_HEAP_TOP)),

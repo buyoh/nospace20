@@ -14,6 +14,9 @@ pub fn slot_addr(slot: i64) -> i64 {
 }
 
 /// alloc/free 操作列を受け取り、実行後の VM を返すヘルパー
+///
+/// 各操作は返されたポインタをヒープに保存するため、実行後のデータスタックは空でなければならない
+/// （`__rt_alloc` / `__rt_free` が作業用の値をスタックに残していないことを全利用テストで検査する）。
 pub fn run_alloc_free_sequence(
     runtime: &dyn AllocRuntime,
     global_heap_size: i64,
@@ -61,6 +64,11 @@ pub fn run_alloc_free_sequence(
         matches!(result, StepResult::Complete),
         "VM should exit normally, got: {:?}",
         result
+    );
+    assert!(
+        vm.data_stack().is_empty(),
+        "alloc/free should leave no values on the stack, got: {:?}",
+        vm.data_stack()
     );
     vm
 }

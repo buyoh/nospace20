@@ -455,3 +455,19 @@ fn test_fsba_epilogue_without_values_below_return() {
     let vm = run_prologue_epilogue(&FsbaFirstFitAllocRuntime, 3, 0, 123);
     assert_epilogue_state(&vm, 123);
 }
+
+/// 汎用アロケータが要求サイズを TEMP_PTR に退避しない（スタックの底に置いて Copy で読む）ことを検証。
+/// BUMP・SPLIT の経路を通す。
+#[test]
+fn test_fsba_general_alloc_does_not_use_temp_ptr() {
+    let fsba = FsbaFirstFitAllocRuntime;
+    let ops = vec![
+        AllocOp::Alloc { size: 60, slot: 0 },
+        AllocOp::Free { slot: 0 },
+        AllocOp::Alloc { size: 40, slot: 1 },
+    ];
+    let vm = run_alloc_free_sequence(&fsba, 0, &ops);
+    assert_eq!(vm.heap().get(&heap_layout::TEMP_PTR), None);
+    // 60 のブロック（total=61）を分割して先頭を返す
+    assert_eq!(vm.heap().get(&slot_addr(1)), vm.heap().get(&slot_addr(0)));
+}

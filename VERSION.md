@@ -24,6 +24,7 @@ PATCH
 - Compiler: Use the Slide instruction to drop temporary values in the fsba allocator and in mid-expression return (fewer instructions; the output requires a Whitespace v0.3 interpreter, as it already did for Copy in the fsba allocator)
 - Compiler: Function prologues copy arguments with Copy and drop them with Slide (fewer instructions per call)
 - Compiler: Function epilogues drop the return frame values with Slide (fewer instructions per return)
+- Compiler: The fsba general allocator keeps the requested size on the stack instead of a heap temporary (fewer instructions)
 - whitespace20: Copy with an out-of-range index is now a stack underflow error on every platform (was truncated to a smaller index or trapped on WASM)
 - Language: Indexing an alias of an array (e.g. `alias: y(arr); y[i]`) and casting it to a struct no longer fail with `undefined variable` or silently use an outer array of the same name; indexing a name that resolves to a constexpr is now an error (previously it silently used a hidden variable of the same name)
 
