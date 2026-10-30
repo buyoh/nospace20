@@ -1,4 +1,0 @@
-{
-  "type": "compile_error",
-  "contains": ["field access on non-struct value"]
-}

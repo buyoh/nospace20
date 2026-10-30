@@ -142,16 +142,17 @@ fn analyze_internal_with_parent(
         initial_arg_location = declaration_location;
         for (var_name, type_annot) in vars {
             initial_arg_names.push(var_name.clone());
-            // 引数の型の種類（int・参照型）はパス 1b で検査済み。参照型の参照先は関数を宣言したスコープで解決する
-            // （関数の本体で宣言した struct は引数の型に使えない）
-            let value_type = match &type_annot {
-                Some(spec @ TypeSpec::Ref(_)) => {
-                    let parent = parent_resolver
-                        .expect("internal error: a function body must have a parent resolver");
-                    expression::resolve_type_spec(spec, parent)
-                        .map_err(|errors| with_default_location(errors, declaration_location))?
-                }
-                _ => ValueType::Int,
+            let value_type = match type_annot {
+                None => ValueType::Int,
+                Some(spec) => match spec {
+                    TypeSpec::Int => ValueType::Int,
+                    _ => {
+                        return Err(vec![code_parse_error!(
+                            declaration_location,
+                            format!("semantic error: argument '{}' must be int type", var_name)
+                        )]);
+                    }
+                },
             };
             scope.add_variable(
                 &var_name,
@@ -625,13 +626,10 @@ fn scan_function_declarations(
 
                 for (arg_name, type_annot) in args {
                     if let Some(spec) = type_annot {
-                        if !matches!(spec, TypeSpec::Int | TypeSpec::Ref(_)) {
+                        if !matches!(spec, TypeSpec::Int) {
                             return Err(vec![code_parse_error!(
                                 located_stat.location.start,
-                                format!(
-                                    "semantic error: argument '{}' must be int or reference type",
-                                    arg_name
-                                )
+                                format!("semantic error: argument '{}' must be int type", arg_name)
                             )]);
                         }
                     }
@@ -860,7 +858,7 @@ fn resolve_value_type(
             let inner_value = resolve_value_type(inner, scope)?;
             Ok(ValueType::Array(Box::new(inner_value), *size))
         }
-        TypeSpec::Ref(inner) => Ok(ValueType::Ref(Box::new(resolve_value_type(inner, scope)?))),
+        TypeSpec::Ref(_) => Ok(ValueType::Int),
     }
 }
 
@@ -1093,27 +1091,7 @@ fn resolve_type_spec_with_structs(
             )?;
             Some(ValueType::Array(Box::new(inner_value), *size))
         }
-        TypeSpec::Ref(inner) => {
-            // 参照型のフィールドのサイズは 1 で参照先のサイズに依存しないので、参照先の struct の定義は解決せず
-            // 名前 → インデックスの対応だけを引く（自己参照 `next@&Node` が再帰定義のエラーにならない）
-            let target = resolve_ref_target_with_structs(inner, scope, errors)?;
-            Some(ValueType::Ref(Box::new(target)))
-        }
-    }
-}
-
-/// 構造体のフィールドの参照型の参照先を、struct の定義を解決せずに型にする
-fn resolve_ref_target_with_structs(
-    spec: &TypeSpec,
-    scope: &ScopeBuilder,
-    errors: &mut Vec<CodeParseError>,
-) -> Option<ValueType> {
-    match resolve_value_type(spec, scope) {
-        Ok(v) => Some(v),
-        Err(e) => {
-            errors.extend(e);
-            None
-        }
+        TypeSpec::Ref(_) => Some(ValueType::Int),
     }
 }
 
@@ -1130,7 +1108,7 @@ fn value_type_size(
     errors: &mut Vec<CodeParseError>,
 ) -> usize {
     match value_type {
-        ValueType::Int | ValueType::Ref(_) => 1,
+        ValueType::Int => 1,
         ValueType::Void => 0,
         ValueType::Struct(idx) => {
             let name = scope

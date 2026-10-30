@@ -18,48 +18,15 @@ pub enum ValueType {
     Struct(usize),
     /// 固定長配列型 (要素型, サイズ)
     Array(Box<ValueType>, usize),
-    /// 参照型。参照先の型を保持する。値は Int と同じくアドレス（整数）
-    Ref(Box<ValueType>),
 }
 
 impl ValueType {
-    /// 値として使える型（スカラー: Int・Ref）か
-    pub(crate) fn is_scalar(&self) -> bool {
-        matches!(self, ValueType::Int | ValueType::Ref(_))
-    }
-
     /// 2つの型をマージする（if/else の分岐統合用）
-    ///
-    /// 同じ型のスカラーならその型、異なるスカラー同士（Int と Ref、異なる参照型）なら Int、それ以外は Void
+    /// 両方 Int のとき Int、それ以外は Void
     pub(crate) fn merge(self, other: ValueType) -> ValueType {
-        if self.is_scalar() && other.is_scalar() {
-            if self == other {
-                self
-            } else {
-                ValueType::Int
-            }
-        } else {
-            ValueType::Void
-        }
-    }
-
-    /// `actual` 型の値を `self` 型の場所（変数の初期化・代入・struct のフィールドの初期化）に入れられるか
-    ///
-    /// 同じ型なら可。スカラー同士は、両方が Ref で参照先の型が異なる場合だけ不可（Int と Ref は相互に可）。
-    /// 配列を値として扱うか（`as_value_type`）は呼び出し側が決める。
-    pub(crate) fn is_assignable_from(&self, actual: &ValueType) -> bool {
-        match (self, actual) {
-            (ValueType::Ref(_), ValueType::Ref(_)) => self == actual,
-            _ if self.is_scalar() && actual.is_scalar() => true,
-            _ => self == actual,
-        }
-    }
-
-    /// 値の位置での型（配列は先頭要素・先頭アドレスとして使えるので Int、それ以外はそのまま）
-    pub(crate) fn as_value_type(&self) -> ValueType {
-        match self {
-            ValueType::Array(_, _) => ValueType::Int,
-            other => other.clone(),
+        match (self, other) {
+            (ValueType::Int, ValueType::Int) => ValueType::Int,
+            _ => ValueType::Void,
         }
     }
 }
@@ -314,42 +281,14 @@ impl ExecExpression {
             ExecExpression::Factor(_) => ValueType::Int,
             ExecExpression::Variable(_, value_type) => value_type.clone(),
             ExecExpression::ArrayAccess(_, _, _) => ValueType::Int,
-            ExecExpression::Operation1(Operator1::Ref, inner) => {
-                match inner.infer_type(func_return_types) {
-                    // &arr は先頭要素の参照
-                    ValueType::Array(elem, _) => ValueType::Ref(elem),
-                    other => ValueType::Ref(Box::new(other)),
-                }
-            }
-            ExecExpression::Operation1(Operator1::Deref, inner) => {
-                // スカラーでない参照先（struct は意味解析で TypeAssertion に変換済み）は Int として扱う
-                match inner.infer_type(func_return_types) {
-                    ValueType::Ref(target) if target.is_scalar() => *target,
-                    _ => ValueType::Int,
-                }
-            }
             ExecExpression::Operation1(_, _) => ValueType::Int,
             ExecExpression::Operation2(Operator2::Assign, _, rhs) => {
-                // 代入式の型は右辺の型（型チェック済みなら常にスカラー）
+                // 代入式の型は右辺の型（型チェック済みなら常に Int）
                 rhs.expression.infer_type(func_return_types)
-            }
-            ExecExpression::Operation2(op @ (Operator2::Plus | Operator2::Minus), lhs, rhs) => {
-                // 参照型の演算: Ref ± Int・Int + Ref は Ref、それ以外（Ref - Ref など）は Int
-                match (
-                    op,
-                    lhs.infer_type(func_return_types),
-                    rhs.infer_type(func_return_types),
-                ) {
-                    (_, ValueType::Ref(target), ValueType::Int) => ValueType::Ref(target),
-                    (Operator2::Plus, ValueType::Int, ValueType::Ref(target)) => {
-                        ValueType::Ref(target)
-                    }
-                    _ => ValueType::Int,
-                }
             }
             ExecExpression::Operation2(_, _, _) => ValueType::Int,
             ExecExpression::If(_, _, then_block, else_block) => {
-                // 両ブロックの型をマージする（同じスカラーならその型）
+                // 両ブロックが Int のときのみ Int、それ以外は Void
                 infer_block_type(then_block, func_return_types)
                     .merge(infer_block_type(else_block, func_return_types))
             }
@@ -372,8 +311,7 @@ impl ExecExpression {
             ExecExpression::TypeAssertion(_, vt) => vt.clone(),
             ExecExpression::VoidCast(_) => ValueType::Void,
             ExecExpression::StructFieldAccess(_, _, _, field_type) => match field_type {
-                // 配列のフィールドを添字なしで書くと先頭要素（Int）
-                ValueType::Struct(_) | ValueType::Ref(_) => field_type.clone(),
+                ValueType::Struct(_) => field_type.clone(),
                 _ => ValueType::Int,
             },
             ExecExpression::StructFieldArrayAccess(_, _, _, _) => ValueType::Int,

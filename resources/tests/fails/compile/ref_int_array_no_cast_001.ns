@@ -1,6 +1,0 @@
-# int の配列の要素の参照（&int）から struct の参照型へはキャストが必要 #
-struct: P(f, g);
-func: __main() {
-  let: buf[2];
-  let: r@&P(&buf[0]);
-}

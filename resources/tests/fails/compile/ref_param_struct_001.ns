@@ -1,4 +1,4 @@
-# struct の引数は使えない（参照型を使う） #
+# struct の引数は使えない #
 struct: P(f);
 func: f(s@P) {
   __puti(1);

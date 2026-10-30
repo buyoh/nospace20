@@ -81,7 +81,7 @@ pub(super) fn convert_to_exec_statements(
 
                             for field in &struct_def.fields {
                                 match &field.value_type {
-                                    ValueType::Int | ValueType::Ref(_) => {
+                                    ValueType::Int => {
                                         let expr = args.get(arg_index).ok_or_else(|| {
                                             vec![code_parse_error!(
                                                 loc.start,
@@ -96,14 +96,6 @@ pub(super) fn convert_to_exec_statements(
                                         super::expression::require_int_type(
                                             &exec_expr,
                                             tables.functions.return_types(),
-                                        )?;
-                                        // フィールドの値は、変更前と同じく配列（先頭要素）も受け付ける
-                                        super::expression::check_assignable_type(
-                                            &field.value_type,
-                                            &exec_expr
-                                                .infer_type(tables.functions.return_types())
-                                                .as_value_type(),
-                                            loc.start,
                                         )?;
                                         value_exprs.push(exec_expr);
                                         arg_index += 1;
@@ -152,14 +144,11 @@ pub(super) fn convert_to_exec_statements(
                                                 })?;
                                             let mut nested_index = 0usize;
                                             for nested_field in &nested_def.fields {
-                                                // 配列のフィールドは要素ごと（要素は int）、それ以外は 1 つの値
-                                                let (count, value_type) =
-                                                    match &nested_field.value_type {
-                                                        ValueType::Array(_, size) => {
-                                                            (*size, ValueType::Int)
-                                                        }
-                                                        other => (1, other.clone()),
-                                                    };
+                                                let count = match &nested_field.value_type {
+                                                    ValueType::Array(_, size) => *size,
+                                                    ValueType::Int => 1,
+                                                    _ => 1,
+                                                };
                                                 for _ in 0..count {
                                                     let nested_expr = nested_args
                                                         .get(nested_index)
@@ -178,15 +167,6 @@ pub(super) fn convert_to_exec_statements(
                                                     super::expression::require_int_type(
                                                         &exec_expr,
                                                         tables.functions.return_types(),
-                                                    )?;
-                                                    super::expression::check_assignable_type(
-                                                        &value_type,
-                                                        &exec_expr
-                                                            .infer_type(
-                                                                tables.functions.return_types(),
-                                                            )
-                                                            .as_value_type(),
-                                                        loc.start,
                                                     )?;
                                                     value_exprs.push(exec_expr);
                                                     nested_index += 1;
@@ -330,8 +310,8 @@ pub(super) fn convert_to_exec_statements(
                         && matches!(exec_init.expression, ExecExpression::Factor(0))
                     {
                         // struct default initialization (zeroed)
-                    } else {
-                        super::expression::check_assignable_type(&expected, &actual, loc.start)?;
+                    } else if expected != actual {
+                        return Err(vec![code_parse_error!(loc.start, "type mismatch")]);
                     }
                 }
 
@@ -540,7 +520,8 @@ pub(super) fn convert_to_exec_statements(
                     scope: cond_scope,
                     statements: cond_es,
                 };
-                if !infer_block_type(&temp_cond_block, tables.functions.return_types()).is_scalar()
+                if infer_block_type(&temp_cond_block, tables.functions.return_types())
+                    != ValueType::Int
                 {
                     return Err(vec![code_parse_error!(
                         loc.start,

@@ -2643,95 +2643,19 @@ tests:
     path: inner-constexpr-shadows-var
     comment: "An inner constexpr may shadow an outer variable of the same name"
 
-  # ref-field-access-and-name-resolution 03: reference types
-  - name: test_ref_struct_access_001
-    type: success_io
-    path: ref-struct-access
-    comment: "Field access through a reference to a struct ('r.f', '(*r).f', alias, if result)"
-
-  - name: test_ref_struct_param_001
-    type: success_io
-    path: ref-struct-param
-    comment: "A function parameter of a reference type to a struct"
-
-  - name: test_ref_struct_linked_001
-    type: success_io
-    path: ref-struct-linked
-    comment: "A self-referencing struct (a reference-type field) as a linked list"
-
+  # array name in an assignment
   - name: test_array_assign_compat_001
     type: success_io
     path: array-assign-compat
-    comment: "Assignment type check keeps the existing uses of an array name (its first element)"
+    comment: "An array name in an assignment is its first element"
 
-  - name: test_ref_struct_cast_001
-    type: success_io
-    path: ref-struct-cast
-    comment: "Casts between int and reference types, and field access on reference arithmetic"
-    std_ext: ["alloc"]
-    exclude_targets: [whitespace]
-
-  - name: test_compile_error_ref_ref_field_001
-    type: compile_error
-    path: ref_ref_field_001
-    comment: "Error: field access through a reference to a reference"
-
-  - name: test_compile_error_ref_type_mismatch_001
-    type: compile_error
-    path: ref_type_mismatch_001
-    comment: "Error: initializing a reference with a reference to a different struct"
-
-  - name: test_compile_error_ref_type_mismatch_assign_001
-    type: compile_error
-    path: ref_type_mismatch_assign_001
-    comment: "Error: assigning a reference to a different struct"
-
-  - name: test_compile_error_ref_type_mismatch_field_001
-    type: compile_error
-    path: ref_type_mismatch_field_001
-    comment: "Error: initializing a reference-type field with a reference to a different struct"
-
-  - name: test_compile_error_ref_type_mismatch_nested_field_001
-    type: compile_error
-    path: ref_type_mismatch_nested_field_001
-    comment: "Error: initializing a reference-type field of a nested struct with a reference to a different struct"
-
-  - name: test_compile_error_ref_int_array_no_cast_001
-    type: compile_error
-    path: ref_int_array_no_cast_001
-    comment: "Error: a reference to an int array element needs a cast to a struct reference"
-
-  - name: test_compile_error_ref_undefined_struct_001
-    type: compile_error
-    path: ref_undefined_struct_001
-    comment: "Error: a reference type to an undefined struct"
-
-  - name: test_compile_error_ref_int_field_001
-    type: compile_error
-    path: ref_int_field_001
-    comment: "Error: field access through a reference to int"
-
-  - name: test_compile_error_ref_deref_struct_assign_001
-    type: compile_error
-    path: ref_deref_struct_assign_001
-    comment: "Error: assigning to a dereferenced struct reference"
-
-  - name: test_compile_error_ref_deref_struct_value_001
-    type: compile_error
-    path: ref_deref_struct_value_001
-    comment: "Error: using a dereferenced struct reference as an int"
-
+  # struct-typed function parameter
   - name: test_compile_error_ref_param_struct_001
     type: compile_error
     path: ref_param_struct_001
     comment: "Error: a struct-typed function parameter"
 
   # ref-field-access-and-name-resolution review round 1
-  - name: test_ref_struct_static_field_001
-    type: success_io
-    path: ref-struct-static-field
-    comment: "Reference-type fields of static and global structs, and a reference parameter of a template function"
-
   - name: test_compile_error_var_conflict_namespace_001
     type: compile_error
     path: var_conflict_namespace_001
@@ -2756,11 +2680,6 @@ tests:
     type: compile_error
     path: var_conflict_param_body_constexpr_001
     comment: "Error: a function parameter with the same name as a constexpr in the function body"
-
-  - name: test_compile_error_ref_type_mismatch_deref_assign_001
-    type: compile_error
-    path: ref_type_mismatch_deref_assign_001
-    comment: "Error: assigning a reference of a different type through a dereference"
 
   - name: test_compile_error_array_init_scalar_001
     type: compile_error

@@ -1,7 +1,0 @@
-# struct への参照のデリファレンス（struct の値）には代入できない #
-struct: P(f);
-func: __main() {
-  let: s@P(1);
-  let: r@&P(&s);
-  *r = 5;
-}

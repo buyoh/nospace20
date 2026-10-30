@@ -1,8 +1,0 @@
-# 入れ子の struct の参照型のフィールドを異なる struct の参照で初期化する #
-struct: Node(v, next@&Node);
-struct: Outer(n@Node);
-struct: Q(f);
-func: __main() {
-  let: t@Q(1);
-  let: o@Outer(struct: Node(1, &t));
-}

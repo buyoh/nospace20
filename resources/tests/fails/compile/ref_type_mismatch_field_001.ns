@@ -1,7 +1,0 @@
-# 参照型のフィールドを異なる struct の参照で初期化する #
-struct: Node(v, next@&Node);
-struct: Q(f);
-func: __main() {
-  let: t@Q(1);
-  let: n@Node(1, &t);
-}
