@@ -1,5 +1,7 @@
 use super::*;
-use crate::tree_parser::expression::{Expression, Operator2};
+use crate::base::SourceLocation;
+use crate::token_parser::TokenInfo;
+use crate::tree_parser::expression::{Expression, Operator2, TypeSpec};
 
 // テストヘルパー: トークン生成関数
 fn token_keyword_let() -> PrettyToken {
