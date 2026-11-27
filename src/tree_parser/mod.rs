@@ -19,8 +19,12 @@ pub(crate) use self::statement::{
 
 #[macro_use]
 mod macros;
+// `macro_rules!` はテキスト上の宣言順でスコープが決まるため、以下は macros より後に宣言する
+mod cursor;
 mod expression;
+mod nesting;
 mod statement;
+mod type_spec;
 
 /// `stringify!()` で生成される期待トークンパターン文字列を人間可読な形式に変換する
 pub(super) fn describe_expected_token(pat: &str) -> &str {

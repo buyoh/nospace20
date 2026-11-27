@@ -20,7 +20,7 @@ macro_rules! match_expect_token {
                 format!(
                     "unexpected token {}: expected {}",
                     token.describe(),
-                    super::describe_expected_token(stringify!($pat))
+                    $crate::tree_parser::describe_expected_token(stringify!($pat))
                 ),
             )),
             None => Err($self.add_end_error("unexpected end of input")),
@@ -34,7 +34,7 @@ macro_rules! match_expect_token {
                 format!(
                     "unexpected token {}: expected {}",
                     token.describe(),
-                    super::describe_expected_token(stringify!($pat))
+                    $crate::tree_parser::describe_expected_token(stringify!($pat))
                 ),
             )),
             None => Err($self.add_end_error("unexpected end of input")),
@@ -48,7 +48,7 @@ macro_rules! match_expect_token {
                 format!(
                     "unexpected token {}: expected {}",
                     token.describe(),
-                    super::describe_expected_token(stringify!($pat))
+                    $crate::tree_parser::describe_expected_token(stringify!($pat))
                 ),
             )),
             None => Err($self.add_end_error("unexpected end of input")),
