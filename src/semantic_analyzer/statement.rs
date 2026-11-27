@@ -488,12 +488,7 @@ pub(super) fn convert_to_exec_statements(
                 // 現在のスコープに init スコープを重ねることで、
                 // cond/step/body から init 変数を scope_depth=1 でアクセス可能にする
                 // cond・step・body はループの内側（WS コンパイラも cond の前にループのラベルを積む）
-                let mut for_resolver = super::scope::ScopeResolver {
-                    scope_stack: resolver.scope_stack.clone(),
-                    namespace_prefix: resolver.namespace_prefix.clone(),
-                    import_table: resolver.import_table.clone(),
-                    exec: resolver.exec.in_loop(),
-                };
+                let mut for_resolver = resolver.for_loop_body();
                 // for-init スコープの constexpr は展開済みのため、空のテーブルを渡す
                 let for_init_empty_constexpr: BTreeMap<String, i64> = BTreeMap::new();
                 // for-init スコープの alias は展開済みのため、空のテーブルを渡す
@@ -573,20 +568,9 @@ pub(super) fn convert_to_exec_statements(
             Statement::NamespaceDeclaration(ns_name, body) => {
                 // 名前空間ブロック: スコープを作成せずに本体をフラット化して処理する。
                 // リゾルバに名前空間プレフィックスを追加してボディ内の識別子解決を名前空間対応にする。
-                let ns_resolver = super::scope::ScopeResolver {
-                    scope_stack: resolver.scope_stack.clone(),
-                    namespace_prefix: {
-                        let mut prefix = resolver.namespace_prefix.clone();
-                        prefix.push(ns_name.clone());
-                        prefix
-                    },
-                    import_table: resolver.import_table.clone(),
-                    exec: resolver.exec,
-                };
+                let ns_resolver = resolver.for_namespace(ns_name);
                 let body_stmts =
                     convert_to_exec_statements(body, scope_type, scope, &ns_resolver, tables)?;
-                // ns_resolver は再入不可のため明示的にクリーンアップは不要
-                let _ = ns_resolver;
                 exec_statements.extend(body_stmts);
             }
             Statement::TemplateFunctionDefinition { .. } => {

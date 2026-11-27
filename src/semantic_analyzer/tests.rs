@@ -913,6 +913,15 @@ fn test_exec_context_loop_depth_for_init_and_body() {
     assert!(analyze_source(ok).is_ok());
 }
 
+#[test]
+fn test_exec_context_loop_depth_for_cond_and_step() {
+    // for の cond・step もループの内側（while の条件と同じく break / continue を書ける）
+    let cond_ok = "func: f() { for: { let: i(0); } { if: i == 1 { break:; }; i < 3; } { i += 1; } { }; } func: __main() { f(); }";
+    assert!(analyze_source(cond_ok).is_ok());
+    let step_ok = "func: f() { for: { let: i(0); } { i < 3; } { i += 1; if: i == 1 { continue:; }; } { }; } func: __main() { f(); }";
+    assert!(analyze_source(step_ok).is_ok());
+}
+
 /// 初期化文 `x = ...`（`Expression(Assign(Variable(ref), ...))` / 配列要素への代入）の代入先のグローバル領域のオフセット
 fn static_init_target_offset(stmt: &LocatedExecStatement) -> usize {
     let ExecStatement::Expression(expr) = &stmt.statement else {

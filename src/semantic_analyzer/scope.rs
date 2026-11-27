@@ -229,6 +229,13 @@ impl<'a> ScopeResolver<'a> {
     }
 
     /// 実行文脈だけを差し替えた複製を返す
+    ///
+    /// 派生リゾルバ（with_exec・for_static_initializer・for_loop_body・for_namespace）は複製で作る。
+    /// 元のリゾルバは後続の文の変換で使い続け、scope_stack はライフタイムの都合で &mut で借りて積めないため。
+    /// 複製するのはスコープスタック（参照の Vec）・名前空間プレフィックス・import_table（import 宣言の数だけの
+    /// エントリ）で、ブロックの解析ごとに行う複製（analyze_internal_with_parent）より小さい。
+    /// import_table を Rc で共有しても減るのはこの小さな表の複製だけで、実行文脈を引数で渡す方式は引数が
+    /// すべての変換関数に増えるので、どちらも採らない
     pub fn with_exec(&self, exec: ExecContext) -> ScopeResolver<'a> {
         ScopeResolver {
             exec,
@@ -241,9 +248,18 @@ impl<'a> ScopeResolver<'a> {
         self.with_exec(ExecContext::static_initializer(self.scope_stack.len()))
     }
 
-    /// ループの条件・本体を変換するための複製を返す
+    /// ループの条件・本体（for 文では cond・step・body）を変換するための複製を返す
     pub fn for_loop_body(&self) -> ScopeResolver<'a> {
         self.with_exec(self.exec.in_loop())
+    }
+
+    /// 名前空間の本体を変換するための複製を返す（名前空間はスコープを作らないので、プレフィックスだけを積む）
+    ///
+    /// 複製で作る理由は with_exec を参照
+    pub fn for_namespace(&self, ns_name: &str) -> ScopeResolver<'a> {
+        let mut resolver = self.clone();
+        resolver.namespace_prefix.push(ns_name.to_string());
+        resolver
     }
 
     fn current_ns_key(&self) -> String {

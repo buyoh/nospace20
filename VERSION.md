@@ -10,6 +10,8 @@ MINOR
 
 PATCH
 
+- Semantic analyzer: Build the scope resolvers of for statements and namespaces with helper methods, and move the merged import table into the resolver instead of copying it (internal cleanup, no behavior change)
+
 ## 4.2.0
 
 MAJOR

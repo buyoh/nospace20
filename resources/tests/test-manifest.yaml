@@ -2132,6 +2132,11 @@ tests:
     path: namespace/import-global
     comment: "グローバルスコープでの import"
 
+  - name: test_import_in_for_001
+    type: success_io
+    path: namespace/import-in-for-001
+    comment: "import した名前を for の cond・step・body から参照する"
+
   - name: test_import_compile_error_collision
     type: compile_error
     path: import-collision
@@ -2336,6 +2341,11 @@ tests:
     type: success_io
     path: control_flow/for_body_break_001
     comment: "break in a for body (step 1)"
+
+  - name: test_control_flow_for_cond_step_break_001
+    type: success_io
+    path: control_flow/for_cond_step_break_001
+    comment: "break in the condition and step blocks of a for statement targets that loop"
 
   # static-storage-unification step 2
   - name: test_compile_error_static_init_nonstatic_array_list_001

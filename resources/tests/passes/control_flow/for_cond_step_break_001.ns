@@ -1,0 +1,4 @@
+# break inside the condition and step blocks of a for statement targets that loop #
+func: f() { let: n(0); for: { let: i(0); } { if: i == 3 { break:; }; i < 10; } { i += 1; } { n += 1; }; return: n; }
+func: g() { let: n(0); for: { let: i(0); } { i < 10; } { i += 1; if: i == 4 { break:; }; } { n += 1; }; return: n; }
+func: __main() { __puti(f()); __putc(10); __puti(g()); __putc(10); }

@@ -262,7 +262,7 @@ fn analyze_internal_with_parent(
         let mut new_resolver = ScopeResolver {
             scope_stack: parent.scope_stack.clone(),
             namespace_prefix: parent.namespace_prefix.clone(),
-            import_table: import_bundle.import_table.clone(),
+            import_table: import_bundle.import_table,
             exec,
         };
         new_resolver.enter_scope(
@@ -279,7 +279,7 @@ fn analyze_internal_with_parent(
         new_resolver
     } else {
         let mut new_resolver = ScopeResolver::new();
-        new_resolver.import_table = import_bundle.import_table.clone();
+        new_resolver.import_table = import_bundle.import_table;
         new_resolver.enter_scope(
             &temporary_scope.variable_indices,
             &temporary_scope.variable_name_to_var_index,

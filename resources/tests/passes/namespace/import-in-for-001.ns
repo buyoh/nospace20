@@ -1,0 +1,13 @@
+# import した名前を for の cond・step・body から参照する #
+namespace: U {
+  let: v(3);
+  func: inc(x) { return: x + 1; }
+}
+
+import: U;
+
+func: __main() {
+  let: n(0);
+  for: { let: i(0); } { i < v; } { i = inc(i); } { n += v; };
+  __puti(n); __putc(10);
+}
