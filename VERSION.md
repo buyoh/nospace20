@@ -6,6 +6,14 @@ TODO: Update Cargo.toml.
 
 MAJOR
 
+MINOR
+
+PATCH
+
+## 4.2.0
+
+MAJOR
+
 - Language: Remove block aliases (`alias: name { ... };`); defining one is now a syntax error. Use `func:` instead. Identifier aliases and template instantiation are unchanged
 
 MINOR
