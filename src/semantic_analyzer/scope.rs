@@ -672,15 +672,28 @@ pub(super) struct SlotLayout {
     pub variable_count: usize,
 }
 
+/// スロット配置の計算で、スロット数の合計が usize に収まらなかった変数
+#[derive(Debug)]
+pub(super) struct SlotOverflow {
+    pub var_name: String,
+    /// 溢れた変数の宣言位置（文字インデックス）
+    pub location: usize,
+}
+
 /// スコープビルダー
 ///
 /// スコープ構築時に使用する内部構造
 /// functions と function_names は引数で渡す（グローバル管理）
 pub(super) struct ScopeBuilder {
     pub identifier_map: BTreeMap<String, Identifier>,
+    /// 変数のリスト（宣言順）
+    ///
+    /// `variables`・`variable_names`・`variable_locations` は同じ順序で並ぶ。並びを保つため、`add_variable` 以外から push しない
     pub variables: Vec<Variable>,
     /// 変数名のリスト（variables と同じ順序）
     pub variable_names: Vec<String>,
+    /// 変数の宣言位置（文字インデックス。variables と同じ順序）。スロット数の超過のエラー位置に使う
+    variable_locations: Vec<usize>,
     /// 構造体定義
     pub struct_definitions: Vec<StructDefinition>,
     /// 構造体名 → インデックス
@@ -693,6 +706,7 @@ impl ScopeBuilder {
             identifier_map: BTreeMap::new(),
             variables: vec![],
             variable_names: vec![],
+            variable_locations: vec![],
             struct_definitions: Vec::new(),
             struct_name_to_index: BTreeMap::new(),
         }
@@ -704,9 +718,12 @@ impl ScopeBuilder {
     /// release では wrap して誤ったスロット配置のコードを出力していた。
     /// 解決策: checked_add で累積し、usize に収まらない場合は溢れた変数の名前を Err で返す。
     ///
+    /// バグ: Err が変数名だけで、エラー（`total size of variables in a scope is too large`）に位置が付かなかった。
+    /// 解決策: add_variable で宣言位置を保存し、溢れた変数の名前と位置を Err で返す。
+    ///
     /// グローバル領域に置く static 変数（`global_slot` が Some）はスコープのスロットを消費せず、
     /// `variable_indices` にはグローバル領域のオフセットを入れる。
-    pub fn compute_slot_layout(&self) -> Result<SlotLayout, String> {
+    pub fn compute_slot_layout(&self) -> Result<SlotLayout, SlotOverflow> {
         let mut variable_indices = BTreeMap::new();
         let mut variable_name_to_var_index = BTreeMap::new();
         let mut slot_index: usize = 0;
@@ -720,7 +737,12 @@ impl ScopeBuilder {
             variable_indices.insert(var_name.clone(), slot_index);
             slot_index = slot_index
                 .checked_add(var.array_size.unwrap_or(1))
-                .ok_or_else(|| var_name.clone())?;
+                .ok_or_else(|| SlotOverflow {
+                    var_name: var_name.clone(),
+                    location: *self.variable_locations.get(var_idx).expect(
+                        "variable_locations is pushed together with variables in add_variable",
+                    ),
+                })?;
         }
         Ok(SlotLayout {
             variable_indices,
@@ -790,6 +812,7 @@ impl ScopeBuilder {
         let vi = self.variables.len();
         self.variables.push(var);
         self.variable_names.push(name.to_string());
+        self.variable_locations.push(location);
         self.add_identifier(name, Identifier::Variable(VariableIndex(vi)), location)
     }
 }

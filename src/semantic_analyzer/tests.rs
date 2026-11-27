@@ -1283,3 +1283,140 @@ fn test_circular_constexpr_has_definition_location() {
         assert!(e.code_pointer.is_some(), "{}", e.message);
     }
 }
+
+/// エラーがちょうど 1 件で、`message` を含み、位置が `source` の中の `anchor` の開始位置であることを確かめる
+fn assert_single_error_at(source: &str, message: &str, anchor: &str) {
+    let errors = match analyze_source(source) {
+        Ok(_) => panic!("expected an error '{}': {}", message, source),
+        Err(errors) => errors,
+    };
+    let messages: Vec<String> = errors.iter().map(|e| e.message.to_string()).collect();
+    assert_eq!(errors.len(), 1, "{}: {:?}", source, messages);
+    assert!(
+        errors[0].message.contains(message),
+        "{}: {}",
+        source,
+        errors[0].message
+    );
+    assert_eq!(
+        errors[0].code_pointer,
+        Some(source.find(anchor).expect("anchor must be in the source")),
+        "{}: {}",
+        source,
+        errors[0].message
+    );
+}
+
+#[test]
+fn test_struct_recursive_definition_has_location_and_single_error() {
+    assert_single_error_at(
+        "struct: P(a@P); func: __main() {}",
+        "recursive struct definition 'P'",
+        "struct: P",
+    );
+    // P → Q → P の順に解決し、巡回 1 つにつき 1 件
+    assert_single_error_at(
+        "struct: P(a@Q); struct: Q(b@P); func: __main() {}",
+        "recursive struct definition 'P'",
+        "struct: P",
+    );
+}
+
+#[test]
+fn test_struct_void_field_has_location() {
+    for source in [
+        "struct: P(a@void); func: __main() {}",
+        "struct: P(a@void[3]); func: __main() {}",
+        "struct: P(a@void[2][3]); func: __main() {}",
+    ] {
+        assert_single_error_at(source, "field 'a' in 'P' cannot be void", "struct: P");
+    }
+}
+
+#[test]
+fn test_struct_failed_definition_is_not_resolved_again() {
+    // A・B が P を参照しても、P の失敗は 1 回だけ報告する
+    assert_single_error_at(
+        "struct: A(x@P); struct: B(y@P); struct: P(a@void); func: __main() {}",
+        "field 'a' in 'P' cannot be void",
+        "struct: P",
+    );
+}
+
+#[test]
+fn test_struct_zero_size_field_is_error() {
+    for source in [
+        "struct: E(); struct: P(a@E, b); func: __main() {}",
+        "struct: E(); struct: P(a@E[3]); func: __main() {}",
+    ] {
+        assert_single_error_at(source, "field 'a' in 'P' has size 0", "struct: P");
+    }
+}
+
+#[test]
+fn test_struct_empty_struct_variable_is_allowed() {
+    assert!(analyze_source("struct: E(); func: __main() { let: e@E; }").is_ok());
+}
+
+#[test]
+fn test_struct_undefined_field_type_has_location() {
+    // 先頭の struct ではなく、フィールドを持つ struct（P）の宣言の位置
+    assert_single_error_at(
+        "struct: Q(x); struct: P(a@Undef); func: __main() {}",
+        "undefined struct type 'Undef'",
+        "struct: P",
+    );
+}
+
+#[test]
+fn test_struct_size_overflow_has_location() {
+    assert_single_error_at(
+        "struct: P(a[9223372036854775807], b[9223372036854775807], c[9223372036854775807]); func: __main() {}",
+        "size of struct 'P' is too large",
+        "struct: P",
+    );
+    assert_single_error_at(
+        "struct: S(d@int[4611686018427387904]); struct: T(x@S[8]); func: __main() {}",
+        "size of a field in 'T' is too large",
+        "struct: T",
+    );
+}
+
+#[test]
+fn test_struct_in_inner_scope_can_use_outer_struct() {
+    for source in [
+        "struct: P(x); func: __main() { struct: Q(p@P); let: q@Q; }",
+        "struct: P(x); func: __main() { { struct: Q(p@P[2]); let: q@Q; }; }",
+    ] {
+        if let Err(errors) = analyze_source(source) {
+            panic!("{}: {:?}", source, errors);
+        }
+    }
+}
+
+#[test]
+fn test_scope_total_size_overflow_has_location() {
+    // a + b = 2^64 - 2 は usize に収まり、c で溢れる（usize で判定する現在の実装に依存。
+    // spec と WS コンパイラの上限は 64bit 符号付き整数）
+    assert_single_error_at(
+        "func: __main() { let: a[9223372036854775807]; let: b[9223372036854775807]; let: c[9223372036854775807]; }",
+        "total size of variables in a scope is too large (at 'c')",
+        "let: c",
+    );
+}
+
+#[test]
+fn test_struct_errors_in_inner_scope_have_location() {
+    // 外側の空の struct をフィールドにする（外側の struct は解決済みとして扱い、サイズ 0 の検査は行う）
+    assert_single_error_at(
+        "struct: E(); func: __main() { struct: Q(e@E); }",
+        "field 'e' in 'Q' has size 0",
+        "struct: Q",
+    );
+    // 内側のスコープの巡回も 1 件
+    assert_single_error_at(
+        "func: __main() { struct: Q(a@R); struct: R(b@Q); }",
+        "recursive struct definition 'Q'",
+        "struct: Q",
+    );
+}

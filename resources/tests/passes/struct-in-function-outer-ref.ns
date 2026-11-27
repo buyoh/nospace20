@@ -1,0 +1,22 @@
+# 関数・ブロックの本体で、外側の struct をフィールドに持つ struct を宣言して使う #
+struct: P(x, y);
+
+func: __main() {
+  struct: Q(p@P, z);
+  let: q@Q(struct: P(1, 2), 3);
+  __puti(q.p.x);
+  __putc(10);
+  __puti(q.p.y);
+  __putc(10);
+  __puti(q.z);
+  __putc(10);
+  {
+    struct: R(a, q@Q);
+    let: r@R;
+    r.a = 4;
+    r.q.p.y = 5;
+    r.q.z = 6;
+    __puti(r.a + r.q.p.y + r.q.z);
+    __putc(10);
+  };
+}

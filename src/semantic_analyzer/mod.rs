@@ -16,6 +16,7 @@
 //! - `constexpr`  : コンパイル時定数
 //! - `template`   : テンプレート展開
 //! - `return_analysis` : return 文制御フロー解析
+//! - `struct_resolver` : struct 定義の収集・解決
 
 mod alias;
 mod analysis_tables;
@@ -28,6 +29,7 @@ mod program;
 mod return_analysis;
 mod scope;
 mod statement;
+mod struct_resolver;
 mod template;
 mod types;
 
@@ -38,12 +40,13 @@ use analysis_tables::AnalysisTables;
 use constexpr::collect_constexpr_table;
 use return_analysis::{guarantees_return, has_return_statement};
 use scope::{FunctionIndex, Identifier, ScopeBuilder, ScopeResolver, ScopeType};
+use struct_resolver::collect_struct_declarations;
 use template::expand_template_instantiations;
 
 use crate::{
     base::CodeParseError,
     code_parse_error,
-    tree_parser::{LocatedStatement, Statement, StructFieldDecl, TypeSpec},
+    tree_parser::{LocatedStatement, Statement, TypeSpec},
 };
 
 // tests.rs が `use super::*;` でこれらの型を使用するため、テスト時のみインポートする
@@ -224,11 +227,14 @@ fn analyze_internal_with_parent(
     // 変数名からインデックスへのマッピングを先に構築（resolver で使用）
     // 配列サイズを考慮したスロットインデックスを使用
     // ここで合計が usize に収まることを検査する（ScopeBuilder::build() は同じ計算を検査済みとして扱う）
-    let slot_layout = scope.compute_slot_layout().map_err(|var_name| {
-        vec![code_parse_error!(format!(
-            "semantic error: total size of variables in a scope is too large (at '{}')",
-            var_name
-        ))]
+    let slot_layout = scope.compute_slot_layout().map_err(|overflow| {
+        vec![code_parse_error!(
+            overflow.location,
+            format!(
+                "semantic error: total size of variables in a scope is too large (at '{}')",
+                overflow.var_name
+            )
+        )]
     })?;
     // ルートの変数の直後から、関数スコープ・ブロックスコープの static 変数を割り当てる
     // （関数・ブロックはルートのパス 2 で解析されるので、必ずこの後に割り当てられる）
@@ -859,290 +865,6 @@ fn resolve_value_type(
             Ok(ValueType::Array(Box::new(inner_value), *size))
         }
         TypeSpec::Ref(_) => Ok(ValueType::Int),
-    }
-}
-
-fn collect_struct_declarations(
-    statements: &[LocatedStatement],
-    ns_prefix: &str,
-    scope: &mut ScopeBuilder,
-) -> Result<(), Vec<CodeParseError>> {
-    use std::collections::{BTreeMap, BTreeSet};
-
-    let mut field_map: BTreeMap<String, Vec<StructFieldDecl>> = BTreeMap::new();
-    let mut errors = Vec::new();
-
-    collect_struct_declarations_recursive(
-        statements,
-        ns_prefix,
-        scope,
-        &mut field_map,
-        &mut errors,
-    );
-
-    if !errors.is_empty() {
-        return Err(errors);
-    }
-
-    let mut visiting = BTreeSet::new();
-    let mut resolved = BTreeSet::new();
-    let names: Vec<String> = field_map.keys().cloned().collect();
-    for name in names {
-        resolve_struct_definition(
-            &name,
-            scope,
-            &field_map,
-            &mut visiting,
-            &mut resolved,
-            &mut errors,
-        );
-    }
-
-    if !errors.is_empty() {
-        return Err(errors);
-    }
-    Ok(())
-}
-
-fn collect_struct_declarations_recursive(
-    statements: &[LocatedStatement],
-    ns_prefix: &str,
-    scope: &mut ScopeBuilder,
-    field_map: &mut std::collections::BTreeMap<String, Vec<StructFieldDecl>>,
-    errors: &mut Vec<CodeParseError>,
-) {
-    for located_stat in statements {
-        match &located_stat.statement {
-            Statement::StructDeclaration(name, fields) => {
-                let mangled = format!("{}{}", ns_prefix, name);
-                if !name
-                    .chars()
-                    .next()
-                    .map(|c| c.is_ascii_uppercase())
-                    .unwrap_or(false)
-                {
-                    errors.push(code_parse_error!(
-                        located_stat.location.start,
-                        "struct name must start with an uppercase letter"
-                    ));
-                    continue;
-                }
-                if scope.struct_name_to_index.contains_key(&mangled) {
-                    errors.push(code_parse_error!(
-                        located_stat.location.start,
-                        format!("semantic error: duplicate struct definition '{}'", mangled)
-                    ));
-                    continue;
-                }
-                let idx = scope.struct_definitions.len();
-                scope.struct_name_to_index.insert(mangled.clone(), idx);
-                scope.struct_definitions.push(types::StructDefinition {
-                    name: mangled.clone(),
-                    fields: Vec::new(),
-                    total_size: 0,
-                });
-                field_map.insert(mangled, fields.clone());
-            }
-            Statement::NamespaceDeclaration(ns_name, body) => {
-                let sub_prefix = format!("{}{}$", ns_prefix, ns_name);
-                collect_struct_declarations_recursive(body, &sub_prefix, scope, field_map, errors);
-            }
-            _ => {}
-        }
-    }
-}
-
-fn resolve_struct_definition(
-    name: &str,
-    scope: &mut ScopeBuilder,
-    field_map: &std::collections::BTreeMap<String, Vec<StructFieldDecl>>,
-    visiting: &mut std::collections::BTreeSet<String>,
-    resolved: &mut std::collections::BTreeSet<String>,
-    errors: &mut Vec<CodeParseError>,
-) {
-    if resolved.contains(name) {
-        return;
-    }
-    if visiting.contains(name) {
-        errors.push(code_parse_error!(format!(
-            "semantic error: recursive struct definition '{}'",
-            name
-        )));
-        return;
-    }
-
-    visiting.insert(name.to_string());
-
-    let fields = match field_map.get(name) {
-        Some(f) => f,
-        None => {
-            errors.push(code_parse_error!(format!(
-                "semantic error: missing struct definition '{}'",
-                name
-            )));
-            visiting.remove(name);
-            return;
-        }
-    };
-
-    let mut resolved_fields = Vec::new();
-    let mut offset = 0usize;
-
-    for field in fields {
-        let value_type = if let Some(spec) = &field.type_spec {
-            match resolve_type_spec_with_structs(spec, scope, field_map, visiting, resolved, errors)
-            {
-                Some(v) => v,
-                None => {
-                    visiting.remove(name);
-                    return;
-                }
-            }
-        } else if let Some(size) = field.array_size {
-            ValueType::Array(Box::new(ValueType::Int), size)
-        } else {
-            ValueType::Int
-        };
-
-        if matches!(value_type, ValueType::Void) {
-            errors.push(code_parse_error!(format!(
-                "semantic error: field '{}' in '{}' cannot be void",
-                field.name, name
-            )));
-            visiting.remove(name);
-            return;
-        }
-
-        let size = value_type_size(
-            &value_type,
-            name,
-            scope,
-            field_map,
-            visiting,
-            resolved,
-            errors,
-        );
-        if size == 0 {
-            visiting.remove(name);
-            return;
-        }
-
-        resolved_fields.push(types::StructField {
-            name: field.name.clone(),
-            value_type: value_type.clone(),
-            offset,
-            size,
-        });
-        // バグ: 未チェックの `+=` で、巨大なフィールドが並ぶと debug では panic、release では wrap していた。
-        // 解決策: checked_add にし、usize に収まらない場合は意味解析エラーにする。
-        offset = match offset.checked_add(size) {
-            Some(next) => next,
-            None => {
-                errors.push(code_parse_error!(format!(
-                    "semantic error: size of struct '{}' is too large",
-                    name
-                )));
-                visiting.remove(name);
-                return;
-            }
-        };
-    }
-
-    if let Some(idx) = scope.struct_name_to_index.get(name).cloned() {
-        if let Some(def) = scope.struct_definitions.get_mut(idx) {
-            def.fields = resolved_fields;
-            def.total_size = offset;
-        }
-    }
-
-    visiting.remove(name);
-    resolved.insert(name.to_string());
-}
-
-fn resolve_type_spec_with_structs(
-    spec: &TypeSpec,
-    scope: &mut ScopeBuilder,
-    field_map: &std::collections::BTreeMap<String, Vec<StructFieldDecl>>,
-    visiting: &mut std::collections::BTreeSet<String>,
-    resolved: &mut std::collections::BTreeSet<String>,
-    errors: &mut Vec<CodeParseError>,
-) -> Option<ValueType> {
-    match spec {
-        TypeSpec::Int => Some(ValueType::Int),
-        TypeSpec::Void => Some(ValueType::Void),
-        TypeSpec::Named(name) => {
-            if !scope.struct_name_to_index.contains_key(name) {
-                errors.push(code_parse_error!(format!(
-                    "semantic error: undefined struct type '{}'",
-                    name
-                )));
-                return None;
-            }
-            resolve_struct_definition(name, scope, field_map, visiting, resolved, errors);
-            scope
-                .struct_name_to_index
-                .get(name)
-                .cloned()
-                .map(ValueType::Struct)
-        }
-        TypeSpec::Array(inner, size) => {
-            let inner_value = resolve_type_spec_with_structs(
-                inner, scope, field_map, visiting, resolved, errors,
-            )?;
-            Some(ValueType::Array(Box::new(inner_value), *size))
-        }
-        TypeSpec::Ref(_) => Some(ValueType::Int),
-    }
-}
-
-/// 値の型のサイズ（スロット数）を返す。失敗時（void・未解決の struct・サイズのオーバーフロー）は 0
-///
-/// `struct_name` はエラーメッセージに出す、フィールドを持つ struct の名前。
-fn value_type_size(
-    value_type: &ValueType,
-    struct_name: &str,
-    scope: &mut ScopeBuilder,
-    field_map: &std::collections::BTreeMap<String, Vec<StructFieldDecl>>,
-    visiting: &mut std::collections::BTreeSet<String>,
-    resolved: &mut std::collections::BTreeSet<String>,
-    errors: &mut Vec<CodeParseError>,
-) -> usize {
-    match value_type {
-        ValueType::Int => 1,
-        ValueType::Void => 0,
-        ValueType::Struct(idx) => {
-            let name = scope
-                .struct_definitions
-                .get(*idx)
-                .map(|d| d.name.clone())
-                .unwrap_or_default();
-            resolve_struct_definition(&name, scope, field_map, visiting, resolved, errors);
-            scope
-                .struct_definitions
-                .get(*idx)
-                .map(|d| d.total_size)
-                .unwrap_or(0)
-        }
-        ValueType::Array(inner, size) => {
-            let inner_size = value_type_size(
-                inner,
-                struct_name,
-                scope,
-                field_map,
-                visiting,
-                resolved,
-                errors,
-            );
-            // バグ: 未チェックの `*` で、debug では panic、release では wrap していた。
-            // 解決策: checked_mul にし、usize に収まらない場合はエラーを積んで失敗（0）を返す。
-            inner_size.checked_mul(*size).unwrap_or_else(|| {
-                errors.push(code_parse_error!(format!(
-                    "semantic error: size of a field in '{}' is too large",
-                    struct_name
-                )));
-                0
-            })
-        }
     }
 }
 

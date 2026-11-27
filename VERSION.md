@@ -11,6 +11,10 @@ MINOR
 PATCH
 
 - Semantic analyzer: Build the scope resolvers of for statements and namespaces with helper methods, and move the merged import table into the resolver instead of copying it (internal cleanup, no behavior change)
+- Semantic analyzer: Add source locations to the errors from struct definition resolution (`recursive struct definition`, `field '...' cannot be void`, `size of struct '...' is too large`, `size of a field in '...' is too large`, `undefined struct type` of a field) and to `total size of variables in a scope is too large`
+- Semantic analyzer: Report a recursive struct definition only once per cycle (previously the same error was repeated, e.g. 8 times for `struct: P(a@Q); struct: Q(b@P);`)
+- Semantic analyzer: Allow a struct declared in a function or block body to use an outer struct as a field type (previously `missing struct definition`)
+- Semantic analyzer: Reject struct fields whose size is 0 (`field '...' in '...' has size 0` for a field of an empty struct type, `cannot be void` for an array of void such as `a@void[3]`). Previously the resolution stopped silently or the program compiled without an error
 
 ## 4.2.0
 

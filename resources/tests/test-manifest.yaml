@@ -1836,6 +1836,11 @@ tests:
     path: struct-nested
     comment: "Nested struct field access"
 
+  - name: test_struct_in_function_outer_ref_001
+    type: success_io
+    path: struct-in-function-outer-ref
+    comment: "Struct declared in function/block bodies with a field of an outer struct type"
+
   - name: test_assign_struct_field_001
     type: success_io
     path: assign-struct-field
