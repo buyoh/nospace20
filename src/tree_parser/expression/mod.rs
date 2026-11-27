@@ -195,7 +195,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
         start: usize,
     ) -> Box<LocatedExpression> {
         if let Err(e) = match_expect_token!(self.cur, self.cur.iter.next(), Token::ParenthesisL) {
-            let end = self.cur.current_pos_or(0);
+            let end = self.cur.current_pos();
             return self.located(Expression::Invalid(e), start, end);
         }
 
@@ -214,7 +214,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                         self.cur.add_parse_error(token_info, "unexpected comma");
                     }
                     self.cur.iter.next();
-                    let end = self.cur.current_pos_or(0);
+                    let end = self.cur.current_pos();
                     return self.located(Expression::Function(name.clone(), args), start, end);
                 }
                 Some((Token::Comma, token_info)) => {
@@ -241,7 +241,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                     let e = self.parse_to_expression_tree_root();
                     if self.cur.remaining_tokens() == before {
                         let err = self.error_index_for_stalled_arg(token_info, errs_before);
-                        let end = self.cur.current_pos_or(0);
+                        let end = self.cur.current_pos();
                         return self.located(Expression::Invalid(err), start, end);
                     }
                     args.push(e);
@@ -249,7 +249,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                 }
                 None => {
                     let e = self.cur.add_end_error("unexpected end of input");
-                    let end = self.cur.current_pos_or(0);
+                    let end = self.cur.current_pos();
                     return self.located(Expression::Invalid(e), start, end);
                 }
             }
@@ -273,19 +273,19 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                                 token_info,
                                 "struct name must start with an uppercase letter",
                             );
-                            let end = self.cur.current_pos_or(0);
+                            let end = self.cur.current_pos();
                             return self.located(Expression::Invalid(e), start, end);
                         }
                         id.clone()
                     }
                     Some((_, token_info)) => {
                         let e = self.cur.add_parse_error(token_info, "expected struct name");
-                        let end = self.cur.current_pos_or(0);
+                        let end = self.cur.current_pos();
                         return self.located(Expression::Invalid(e), start, end);
                     }
                     None => {
                         let e = self.cur.add_end_error("unexpected end of input");
-                        let end = self.cur.current_pos_or(0);
+                        let end = self.cur.current_pos();
                         return self.located(Expression::Invalid(e), start, end);
                     }
                 };
@@ -293,7 +293,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                 if let Err(e) =
                     match_expect_token!(self.cur, self.cur.iter.next(), Token::ParenthesisL)
                 {
-                    let end = self.cur.current_pos_or(0);
+                    let end = self.cur.current_pos();
                     return self.located(Expression::Invalid(e), start, end);
                 }
 
@@ -311,7 +311,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                                 self.cur.add_parse_error(token_info, "unexpected comma");
                             }
                             self.cur.iter.next();
-                            let end = self.cur.current_pos_or(0);
+                            let end = self.cur.current_pos();
                             return self.located(
                                 Expression::StructLiteral(name.clone(), args),
                                 start,
@@ -340,7 +340,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                             let e = self.parse_to_expression_tree_root();
                             if self.cur.remaining_tokens() == before {
                                 let err = self.error_index_for_stalled_arg(token_info, errs_before);
-                                let end = self.cur.current_pos_or(0);
+                                let end = self.cur.current_pos();
                                 return self.located(Expression::Invalid(err), start, end);
                             }
                             args.push((*e).clone());
@@ -348,7 +348,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                         }
                         None => {
                             let e = self.cur.add_end_error("unexpected end of input");
-                            let end = self.cur.current_pos_or(0);
+                            let end = self.cur.current_pos();
                             return self.located(Expression::Invalid(e), start, end);
                         }
                     }
@@ -357,7 +357,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
             Some((Token::Number(val), _)) => {
                 let val = *val;
                 self.cur.iter.next();
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 self.located(Expression::Factor(val), start, end)
             }
             Some((Token::Identifier(id), _)) => {
@@ -376,12 +376,12 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                             let e = self
                                 .cur
                                 .add_parse_error(token_info, "expected identifier after '$'");
-                            let end = self.cur.current_pos_or(0);
+                            let end = self.cur.current_pos();
                             return self.located(Expression::Invalid(e), start, end);
                         }
                         None => {
                             let e = self.cur.add_end_error("unexpected end of input after '$'");
-                            let end = self.cur.current_pos_or(0);
+                            let end = self.cur.current_pos();
                             return self.located(Expression::Invalid(e), start, end);
                         }
                     }
@@ -394,10 +394,10 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                     self.cur.iter.next(); // '[' を消費
                     let index_expr = self.parse_to_expression_tree_root();
                     match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::BracketR);
-                    let end = self.cur.current_pos_or(0);
+                    let end = self.cur.current_pos();
                     self.located(Expression::ArrayAccess(id, index_expr), start, end)
                 } else {
-                    let end = self.cur.current_pos_or(0);
+                    let end = self.cur.current_pos();
                     self.located(Expression::Variable(id), start, end)
                 }
             }
@@ -420,19 +420,19 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                 let e = self
                     .cur
                     .add_parse_error(token_info, format!("unexpected token {}", token.describe()));
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 self.located(Expression::Invalid(e), start, end)
             }
             _ => {
                 let e = self.cur.add_end_error("unexpected end of input");
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 self.located(Expression::Invalid(e), start, end)
             }
         }
     }
 
     fn parse_to_expression_tree_factor(&mut self) -> Box<LocatedExpression> {
-        let start = self.cur.current_pos_or(0);
+        let start = self.cur.current_pos();
         let (mut result, mut height) = self.measured(|b| b.parse_to_expression_tree_primary(start));
 
         // 後置演算子: (expr)[i] → *(&(expr) + i) に脱糖, expr @ type, expr.field
@@ -449,7 +449,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                 let (index_expr, index_height) =
                     self.measured(|b| b.parse_to_expression_tree_root());
                 match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::BracketR);
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 // Deref(Plus(Ref(result), index)) の 3 段
                 height = (height + 1).max(index_height) + 2;
                 // (expr)[i] → *(&(expr) + i) に脱糖
@@ -470,11 +470,11 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                 let type_spec = match parse_type_spec(self.cur) {
                     Ok(ts) => ts,
                     Err(e) => {
-                        let end = self.cur.current_pos_or(0);
+                        let end = self.cur.current_pos();
                         return self.located(Expression::Invalid(e), start, end);
                     }
                 };
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 height = height.max(type_spec_height(&type_spec)) + 1;
                 result = self.located(Expression::TypeAnnotation(result, type_spec), start, end);
             } else if let Some((Token::Dot, _)) = self.cur.iter.peek() {
@@ -485,12 +485,12 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                         let e = self
                             .cur
                             .add_parse_error(token_info, "expected field identifier");
-                        let end = self.cur.current_pos_or(0);
+                        let end = self.cur.current_pos();
                         return self.located(Expression::Invalid(e), start, end);
                     }
                     None => {
                         let e = self.cur.add_end_error("unexpected end of input");
-                        let end = self.cur.current_pos_or(0);
+                        let end = self.cur.current_pos();
                         return self.located(Expression::Invalid(e), start, end);
                     }
                 };
@@ -500,7 +500,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                     let (index_expr, index_height) =
                         self.measured(|b| b.parse_to_expression_tree_root());
                     match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::BracketR);
-                    let end = self.cur.current_pos_or(0);
+                    let end = self.cur.current_pos();
                     height = height.max(index_height) + 1;
                     result = self.located(
                         Expression::FieldArrayAccess(result, field, index_expr),
@@ -508,7 +508,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                         end,
                     );
                 } else {
-                    let end = self.cur.current_pos_or(0);
+                    let end = self.cur.current_pos();
                     height += 1;
                     result = self.located(Expression::FieldAccess(result, field), start, end);
                 }
@@ -517,7 +517,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
             }
             if self.cur.nesting.exceeds(height) {
                 let e = self.cur.add_nesting_error();
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 return self.located(Expression::Invalid(e), start, end);
             }
         }
@@ -527,7 +527,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
     }
 
     fn parse_to_expression_tree_unary(&mut self) -> Box<LocatedExpression> {
-        let start = self.cur.current_pos_or(0);
+        let start = self.cur.current_pos();
         let mut op_stack = vec![];
         loop {
             // `----` のような単行演算子が連続するものも許容する
@@ -549,7 +549,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
         let mut left = match self.nested(op_stack.len(), |b| b.parse_to_expression_tree_factor()) {
             Ok(e) => e,
             Err(e) => {
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 return self.located(Expression::Invalid(e), start, end);
             }
         };
@@ -629,7 +629,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
         let right = match self.nested(1, |b| b.parse_to_expression_tree_assign()) {
             Ok(e) => e,
             Err(e) => {
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 return self.located(Expression::Invalid(e), left.location.start, end);
             }
         };
@@ -640,23 +640,23 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
 
     // ブロックスコープ式の解析処理
     fn parse_to_expression_tree_block_impl(&mut self) -> Box<LocatedExpression> {
-        let start = self.cur.current_pos_or(0);
+        let start = self.cur.current_pos();
         self.cur.iter.next(); // '{' を消費
         let stat = match self.parse_nested_statements() {
             Ok(r) => r,
             Err(e) => {
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 return self.located(Expression::Invalid(e), start, end);
             }
         };
         match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::BraceR);
-        let end = self.cur.current_pos_or(0);
+        let end = self.cur.current_pos();
         self.located(Expression::Block(stat), start, end)
     }
 
     // if 式の実際の解析処理
     fn parse_to_expression_tree_if_impl(&mut self) -> Box<LocatedExpression> {
-        let start = self.cur.current_pos_or(0);
+        let start = self.cur.current_pos();
         let token = self.cur.iter.next(); // if キーワードを消費（コロンも内包済み）
         assert!(matches!(token, Some((Token::Keyword(Keyword::If), _))));
 
@@ -664,14 +664,14 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
         let cond = self.parse_to_expression_tree_root();
         if let Err(e) = match_expect_token!(self.cur, self.cur.iter.next(), Token::BraceL) {
             // NOTE: statements ではなく expression が来ても許容、でいいかもね?
-            let end = self.cur.current_pos_or(0);
+            let end = self.cur.current_pos();
             return self.located(Expression::Invalid(e), start, end);
         }
 
         let stats_true = match self.parse_nested_statements() {
             Ok(r) => r,
             Err(e) => {
-                let end = self.cur.current_pos_or(0);
+                let end = self.cur.current_pos();
                 return self.located(Expression::Invalid(e), start, end);
             }
         };
@@ -691,16 +691,11 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                         {
                             Ok(e) => e,
                             Err(e) => {
-                                let end = self.cur.current_pos_or(0);
+                                let end = self.cur.current_pos();
                                 return self.located(Expression::Invalid(e), start, end);
                             }
                         };
-                        let end_pos = self
-                            .cur
-                            .iter
-                            .peek()
-                            .map(|(_, info)| info.code_pointer)
-                            .unwrap_or(else_start);
+                        let end_pos = self.cur.current_pos();
                         vec![LocatedStatement {
                             statement: Statement::Expression(if_expr),
                             location: SourceLocation::new(else_start, end_pos),
@@ -711,7 +706,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                         let stats = match self.parse_nested_statements() {
                             Ok(r) => r,
                             Err(e) => {
-                                let end = self.cur.current_pos_or(0);
+                                let end = self.cur.current_pos();
                                 return self.located(Expression::Invalid(e), start, end);
                             }
                         };
@@ -724,7 +719,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                 vec![]
             }
         };
-        let end = self.cur.current_pos_or(0);
+        let end = self.cur.current_pos();
         self.located(Expression::If(cond, stats_true, stats_false), start, end)
     }
 
@@ -734,7 +729,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
         match self.nested(1, |b| b.parse_to_expression_tree_assign()) {
             Ok(e) => e,
             Err(e) => {
-                let pos = self.cur.current_pos_or(0);
+                let pos = self.cur.current_pos();
                 self.located(Expression::Invalid(e), pos, pos)
             }
         }

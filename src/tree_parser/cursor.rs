@@ -22,14 +22,23 @@ pub(super) struct ParserCursor<'b: 'a, 'a> {
     errors: Vec<CodeParseError>,
     /// 構文木のネスト深度
     pub(super) nesting: NestingTracker,
+    /// 入力の最後のトークンの `code_pointer`（トークンがなければ 0）。EOF 時の位置として使う
+    eof_pos: usize,
 }
 
 impl<'b: 'a, 'a> ParserCursor<'b, 'a> {
     pub(super) fn new(iter: &'a mut Peekable<slice::Iter<'b, PrettyToken>>) -> Self {
+        // Peekable<slice::Iter> の clone().last() は slice::Iter::last() に委譲されるので O(1)
+        let eof_pos = iter
+            .clone()
+            .last()
+            .map(|(_, info)| info.code_pointer)
+            .unwrap_or(0);
         Self {
             iter,
             errors: vec![],
             nesting: NestingTracker::default(),
+            eof_pos,
         }
     }
 
@@ -61,12 +70,19 @@ impl<'b: 'a, 'a> ParserCursor<'b, 'a> {
         self.errors.len()
     }
 
-    /// 現在のピーク位置の `code_pointer` を返す。トークンがなければ `default` を返す
-    pub(super) fn current_pos_or(&mut self, default: usize) -> usize {
+    /// 現在のピーク位置の `code_pointer` を返す。トークンがなければ（EOF）最後のトークンの位置を返す
+    ///
+    /// 構文要素を読み終えた時点で呼ぶと、その要素の `end`（直後のトークンの開始位置）になる。
+    /// EOF の場合は最後のトークンの開始位置なので、そのトークン自体は範囲に含まない。
+    ///
+    /// バグ修正: 従来は式パーサでは EOF で 0 を返し（`end < start` の不正な範囲や `start = 0` の位置になっていた）、
+    /// 文パーサでは呼び出し元が渡す既定値（文の開始位置）を返していて、EOF 時の位置が Builder ごとに異なっていた。
+    /// 解決策: EOF 時は最後のトークンの位置を返すよう統一した。解析中に得たどの位置以上になるので `start <= end` が保たれる。
+    pub(super) fn current_pos(&mut self) -> usize {
         self.iter
             .peek()
             .map(|(_, info)| info.code_pointer)
-            .unwrap_or(default)
+            .unwrap_or(self.eof_pos)
     }
 
     /// 残りトークン数（peek 済みのトークンを含む）。式解析で入力が前進したかの判定に使う

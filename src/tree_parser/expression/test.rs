@@ -1060,3 +1060,22 @@ fn test_location_at_eof_has_end_not_before_start() {
     };
     assert_eq!(lhs.location, SourceLocation::new(10, 11));
 }
+
+/// 入力末尾（EOF）で切れた式の位置は、EOF を最後のトークンの位置として扱う
+/// （以前は EOF で 0 を返し、`+` の右辺の位置が 0、全体の end が start に丸められていた）
+#[test]
+fn test_location_at_eof_uses_last_token_position() {
+    // `1 +` で入力が切れる（構文エラー）
+    let tokens = vec![
+        (Token::Number(1), TokenInfo { code_pointer: 3 }),
+        (Token::Plus, TokenInfo { code_pointer: 5 }),
+    ];
+    let (e, errs) = parse_expr(tokens);
+    assert!(!errs.is_empty());
+    assert_eq!(e.location, SourceLocation::new(3, 5));
+    let Expression::Operation2(_, _, rhs) = &e.expression else {
+        panic!("expected Operation2: {:?}", e.expression);
+    };
+    assert!(matches!(rhs.expression, Expression::Invalid(_)));
+    assert_eq!(rhs.location, SourceLocation::new(5, 5));
+}

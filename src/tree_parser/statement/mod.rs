@@ -198,7 +198,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                 Some((Token::BraceL, _)) => {
                     // ブロック形式: constexpr: name { 文... };
                     let body = self.parse_to_statements_block();
-                    let end_pos = self.cur.current_pos_or(start_pos);
+                    let end_pos = self.cur.current_pos();
                     let loc = SourceLocation::new(start_pos, end_pos);
                     results.push(LocatedStatement {
                         statement: Statement::ConstexprDeclaration(
@@ -223,7 +223,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                     // ')' を消費
                     match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::ParenthesisR);
 
-                    let end_pos = self.cur.current_pos_or(start_pos);
+                    let end_pos = self.cur.current_pos();
                     let loc = SourceLocation::new(start_pos, end_pos);
 
                     results.push(LocatedStatement {
@@ -382,7 +382,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                                 Token::ParenthesisR
                             );
 
-                            let end_pos = self.cur.current_pos_or(start_pos);
+                            let end_pos = self.cur.current_pos();
                             let loc = SourceLocation::new(start_pos, end_pos);
                             results.push(LocatedStatement {
                                 statement: Statement::AliasInstantiation {
@@ -400,7 +400,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                             // 単一引数 → 識別子エイリアス (既存の動作)
                             self.cur.iter.next(); // ')' を消費
 
-                            let end_pos = self.cur.current_pos_or(start_pos);
+                            let end_pos = self.cur.current_pos();
                             let loc = SourceLocation::new(start_pos, end_pos);
 
                             results.push(LocatedStatement {
@@ -594,7 +594,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
             string_size
         };
 
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
         let loc = SourceLocation::new(start_pos, end_pos);
 
         // 文字コードと末尾の 0（ヌル終端）を、宣言の初期化子として渡す
@@ -702,7 +702,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
             init_values.len() as i64
         };
 
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
         let loc = SourceLocation::new(start_pos, end_pos);
         results.push(array_initializer_declaration(
             id,
@@ -772,7 +772,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                 }
             }
 
-            let end_pos = self.cur.current_pos_or(start_pos);
+            let end_pos = self.cur.current_pos();
             let loc = SourceLocation::new(start_pos, end_pos);
             Box::new(LocatedExpression {
                 expression: Expression::StructLiteral(name, values),
@@ -784,7 +784,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
             expr
         };
 
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
         let loc = SourceLocation::new(start_pos, end_pos);
 
         let expr_loc = expr.location.clone();
@@ -952,7 +952,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                     return results;
                 }
 
-                let end_pos = self.cur.current_pos_or(start_pos);
+                let end_pos = self.cur.current_pos();
                 let loc = SourceLocation::new(start_pos, end_pos);
 
                 results.push(LocatedStatement {
@@ -1213,7 +1213,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         }
 
         match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::Semicolon);
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
         LocatedStatement {
             statement: Statement::StructDeclaration(name.to_string(), fields),
             location: SourceLocation::new(start_pos, end_pos),
@@ -1235,7 +1235,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
             }
         };
         let body = self.parse_to_statements_block();
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
         LocatedStatement {
             statement: Statement::NamespaceDeclaration(name.to_string(), body),
             location: SourceLocation::new(start_pos, end_pos),
@@ -1252,7 +1252,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
             match self.cur.iter.peek() {
                 Some((Token::Keyword(Keyword::Weak), _)) => {
                     if is_weak {
-                        let pos = self.cur.current_pos_or(start_pos);
+                        let pos = self.cur.current_pos();
                         let err_idx = self.cur.add_parse_error(
                             &TokenInfo { code_pointer: pos },
                             "duplicate 'weak:' modifier",
@@ -1268,7 +1268,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                 }
                 Some((Token::Keyword(Keyword::Export), _)) => {
                     if is_export {
-                        let pos = self.cur.current_pos_or(start_pos);
+                        let pos = self.cur.current_pos();
                         let err_idx = self.cur.add_parse_error(
                             &TokenInfo { code_pointer: pos },
                             "duplicate 'export:' modifier",
@@ -1299,7 +1299,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         };
 
         match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::Semicolon);
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
 
         LocatedStatement {
             statement: Statement::ImportDeclaration {
@@ -1423,7 +1423,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                     };
                 }
                 let body = self.parse_to_statements_block();
-                let end_pos = self.cur.current_pos_or(start_pos);
+                let end_pos = self.cur.current_pos();
                 return LocatedStatement {
                     statement: Statement::TemplateFunctionDefinition {
                         name: id.clone(),
@@ -1445,7 +1445,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
             };
         }
         let body = self.parse_to_statements_block();
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
         LocatedStatement {
             statement: Statement::FunctionDeclaration(id.clone(), args, body, return_type),
             location: SourceLocation::new(start_pos, end_pos),
@@ -1460,7 +1460,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         // return:; (void return) - セミコロンが次に来たら void return
         if let Some(token) = self.cur.iter.peek() {
             if matches!(token.0, Token::Semicolon) {
-                let end_pos = self.cur.current_pos_or(start_pos);
+                let end_pos = self.cur.current_pos();
                 self.cur.iter.next(); // consume semicolon
                 return LocatedStatement {
                     statement: Statement::Return(None),
@@ -1469,7 +1469,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
             }
         }
         let expr = parse_expression(self.cur);
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
         match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::Semicolon);
         LocatedStatement {
             statement: Statement::Return(Some(expr)),
@@ -1485,7 +1485,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         let step = self.parse_to_statements_block();
         let body = self.parse_to_statements_block();
         match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::Semicolon);
-        let end_pos = self.cur.current_pos_or(start_pos);
+        let end_pos = self.cur.current_pos();
         LocatedStatement {
             statement: Statement::For(init, cond, step, body),
             location: SourceLocation::new(start_pos, end_pos),
@@ -1525,7 +1525,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         if next_is_semi {
             // Form 3: repeat: body; → 無限ループ
             self.cur.iter.next(); // ';' を消費
-            let end_pos = self.cur.current_pos_or(start_pos);
+            let end_pos = self.cur.current_pos();
             LocatedStatement {
                 statement: desugar_repeat_form3(first_expr, start_pos),
                 location: SourceLocation::new(start_pos, end_pos),
@@ -1545,7 +1545,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                     if next2_is_semi {
                         // Form 2: repeat: i(init), body; → カウンタ付き無限ループ
                         self.cur.iter.next(); // ';' を消費
-                        let end_pos = self.cur.current_pos_or(start_pos);
+                        let end_pos = self.cur.current_pos();
                         LocatedStatement {
                             statement: desugar_repeat_form2(name, init_val, second_expr, start_pos),
                             location: SourceLocation::new(start_pos, end_pos),
@@ -1559,7 +1559,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                             self.cur.iter.next(),
                             Token::Semicolon
                         );
-                        let end_pos = self.cur.current_pos_or(start_pos);
+                        let end_pos = self.cur.current_pos();
                         LocatedStatement {
                             statement: desugar_repeat_form1(
                                 name,
@@ -1642,7 +1642,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                 }
                 Token::Keyword(Keyword::Break) => {
                     self.cur.iter.next();
-                    let end_pos = self.cur.current_pos_or(start_pos);
+                    let end_pos = self.cur.current_pos();
                     statements.push(LocatedStatement {
                         statement: Statement::Break,
                         location: SourceLocation::new(start_pos, end_pos),
@@ -1652,7 +1652,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                 }
                 Token::Keyword(Keyword::Continue) => {
                     self.cur.iter.next();
-                    let end_pos = self.cur.current_pos_or(start_pos);
+                    let end_pos = self.cur.current_pos();
                     statements.push(LocatedStatement {
                         statement: Statement::Continue,
                         location: SourceLocation::new(start_pos, end_pos),
@@ -1674,7 +1674,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                     // ';' を消費
                     match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::Semicolon);
 
-                    let end_pos = self.cur.current_pos_or(start_pos);
+                    let end_pos = self.cur.current_pos();
                     statements.push(LocatedStatement {
                         statement: Statement::While(cond, body),
                         location: SourceLocation::new(start_pos, end_pos),
@@ -1712,7 +1712,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                 _ => {}
             }
             let expr = parse_expression(self.cur);
-            let end_pos = self.cur.current_pos_or(start_pos);
+            let end_pos = self.cur.current_pos();
             statements.push(LocatedStatement {
                 statement: Statement::Expression(expr),
                 location: SourceLocation::new(start_pos, end_pos),

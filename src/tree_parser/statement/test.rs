@@ -803,3 +803,25 @@ fn test_parse_static_variable() {
         _ => panic!("Expected Statement::VariableDeclaration"),
     }
 }
+
+/// 入力末尾（EOF）で終わる文の end は最後のトークンの位置になる
+/// （以前は文の開始位置を返していた。式パーサと EOF 時の位置を統一）
+#[test]
+fn test_statement_location_at_eof_uses_last_token_position() {
+    // func: f() {}
+    let tokens = vec![
+        (Token::Keyword(Keyword::Func), TokenInfo { code_pointer: 0 }),
+        (
+            Token::Identifier("f".to_string()),
+            TokenInfo { code_pointer: 6 },
+        ),
+        (Token::ParenthesisL, TokenInfo { code_pointer: 7 }),
+        (Token::ParenthesisR, TokenInfo { code_pointer: 8 }),
+        (Token::BraceL, TokenInfo { code_pointer: 10 }),
+        (Token::BraceR, TokenInfo { code_pointer: 11 }),
+    ];
+    let (stmts, errs) = parse_stmts(tokens);
+    assert!(errs.is_empty(), "{:?}", errs);
+    assert_eq!(stmts.len(), 1);
+    assert_eq!(stmts[0].location, SourceLocation::new(0, 11));
+}
