@@ -179,9 +179,10 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
 
     /// Expression を LocatedExpression に包む
     ///
-    /// バグ: `end` は `current_pos()` で取るが、入力末尾（EOF）では `current_pos()` が 0 を返すため、
+    /// バグ: `end` は `current_pos()` で取るが、以前は入力末尾（EOF）で `current_pos()` が 0 を返したため、
     /// 入力末尾で切れた式で `end < start` の不正な範囲ができていた。
-    /// 解決策: `end` を `start` 以上に揃える（EOF 以外では `end` は直後のトークンの位置で、常に `start` 以上）。
+    /// 解決策: `end` を `start` 以上に揃える。現在は `ParserCursor::current_pos()` が EOF で最後のトークンの
+    /// 位置を返すため通常は `end >= start` だが、範囲の不変条件の保証として残している。
     fn located(&self, expr: Expression, start: usize, end: usize) -> Box<LocatedExpression> {
         Box::new(LocatedExpression {
             expression: expr,
@@ -191,14 +192,31 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
 
     fn parse_to_expression_tree_function_located(
         &mut self,
-        name: &String,
+        name: &str,
         start: usize,
     ) -> Box<LocatedExpression> {
         if let Err(e) = match_expect_token!(self.cur, self.cur.iter.next(), Token::ParenthesisL) {
             let end = self.cur.current_pos();
             return self.located(Expression::Invalid(e), start, end);
         }
+        let expr = match self.parse_call_args() {
+            Ok(args) => Expression::Function(name.to_string(), args),
+            Err(e) => Expression::Invalid(e),
+        };
+        let end = self.cur.current_pos();
+        self.located(expr, start, end)
+    }
 
+    /// `(` 直後から `)` までの引数リストを解析する。`)` も消費する
+    ///
+    /// 関数呼び出しと構造体リテラルで共有する。
+    ///
+    /// 戻り値:
+    /// - `Ok(args)`: `)` まで解析できた。カンマの過不足は弱いエラーとして記録済みで、解析は続行している
+    /// - `Err(err_index)`: EOF、または引数の式解析が入力を前進させなかった（呼び出し元は Invalid を返すこと）
+    // 戻り値の要素型は Expression::Function の引数の型（Vec<Box<LocatedExpression>>）に合わせる
+    #[allow(clippy::vec_box)]
+    fn parse_call_args(&mut self) -> Result<Vec<Box<LocatedExpression>>, usize> {
         let mut args = Vec::<Box<LocatedExpression>>::new();
         enum State {
             L,
@@ -214,8 +232,7 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                         self.cur.add_parse_error(token_info, "unexpected comma");
                     }
                     self.cur.iter.next();
-                    let end = self.cur.current_pos();
-                    return self.located(Expression::Function(name.clone(), args), start, end);
+                    return Ok(args);
                 }
                 Some((Token::Comma, token_info)) => {
                     if let State::Eval = state {
@@ -240,17 +257,13 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                     let errs_before = self.cur.error_count();
                     let e = self.parse_to_expression_tree_root();
                     if self.cur.remaining_tokens() == before {
-                        let err = self.error_index_for_stalled_arg(token_info, errs_before);
-                        let end = self.cur.current_pos();
-                        return self.located(Expression::Invalid(err), start, end);
+                        return Err(self.error_index_for_stalled_arg(token_info, errs_before));
                     }
                     args.push(e);
                     state = State::Eval;
                 }
                 None => {
-                    let e = self.cur.add_end_error("unexpected end of input");
-                    let end = self.cur.current_pos();
-                    return self.located(Expression::Invalid(e), start, end);
+                    return Err(self.cur.add_end_error("unexpected end of input"));
                 }
             }
         }
@@ -297,62 +310,15 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
                     return self.located(Expression::Invalid(e), start, end);
                 }
 
-                let mut args = Vec::<LocatedExpression>::new();
-                enum State {
-                    L,
-                    Eval,
-                    Comma,
-                }
-                let mut state = State::L;
-                loop {
-                    match self.cur.iter.peek() {
-                        Some((Token::ParenthesisR, token_info)) => {
-                            if let State::Comma = state {
-                                self.cur.add_parse_error(token_info, "unexpected comma");
-                            }
-                            self.cur.iter.next();
-                            let end = self.cur.current_pos();
-                            return self.located(
-                                Expression::StructLiteral(name.clone(), args),
-                                start,
-                                end,
-                            );
-                        }
-                        Some((Token::Comma, token_info)) => {
-                            if let State::Eval = state {
-                                state = State::Comma;
-                            } else {
-                                self.cur.add_parse_error(token_info, "unexpected comma");
-                            }
-                            self.cur.iter.next();
-                        }
-                        Some((_, token_info)) => {
-                            if let State::Eval = state {
-                                self.cur.add_parse_error(token_info, "missing comma");
-                            }
-                            // バグ修正: 引数の式が不正トークン（`;` `}` `]` など）で始まると、factor はエラーを
-                            // 記録するだけでトークンを消費しない。そのため同じ位置で root を呼び続け、
-                            // 無限ループとメモリ無制限消費が起きていた。
-                            // 解決策: root 呼び出しで入力が前進しなかった場合は引数リストを打ち切り、
-                            // 不正トークンは呼び出し元（文パーサ）の回復処理に任せる。
-                            let before = self.cur.remaining_tokens();
-                            let errs_before = self.cur.error_count();
-                            let e = self.parse_to_expression_tree_root();
-                            if self.cur.remaining_tokens() == before {
-                                let err = self.error_index_for_stalled_arg(token_info, errs_before);
-                                let end = self.cur.current_pos();
-                                return self.located(Expression::Invalid(err), start, end);
-                            }
-                            args.push((*e).clone());
-                            state = State::Eval;
-                        }
-                        None => {
-                            let e = self.cur.add_end_error("unexpected end of input");
-                            let end = self.cur.current_pos();
-                            return self.located(Expression::Invalid(e), start, end);
-                        }
+                let expr = match self.parse_call_args() {
+                    // Box の中身を move で取り出す（従来の (*e).clone() による深いコピーをやめる）
+                    Ok(args) => {
+                        Expression::StructLiteral(name, args.into_iter().map(|e| *e).collect())
                     }
-                }
+                    Err(e) => Expression::Invalid(e),
+                };
+                let end = self.cur.current_pos();
+                self.located(expr, start, end)
             }
             Some((Token::Number(val), _)) => {
                 let val = *val;

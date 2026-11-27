@@ -740,7 +740,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                     break;
                 }
                 let val = parse_expression(self.cur);
-                values.push((*val).clone());
+                values.push(*val);
 
                 match self.cur.iter.peek() {
                     Some((Token::Comma, _)) => {
