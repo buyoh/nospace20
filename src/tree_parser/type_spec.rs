@@ -25,9 +25,7 @@ pub(super) fn parse_type_spec(cur: &mut ParserCursor) -> Result<TypeSpec, usize>
     }
     // 型指定も参照・配列の段数だけ深い構文木になるため、ネスト深度の上限に含める。
     // 深い構文木を作ってから破棄すると drop の再帰でスタックを使い切るため、構築前に確認する
-    if cur.nesting.exceeds(ref_depth) {
-        return Err(cur.add_nesting_error());
-    }
+    cur.check_nesting(ref_depth)?;
     let mut array_dims = 0usize;
 
     let mut base = match cur.iter.peek() {
@@ -89,9 +87,7 @@ pub(super) fn parse_type_spec(cur: &mut ParserCursor) -> Result<TypeSpec, usize>
         };
         match_expect_token_unused!(cur, cur.iter.next(), Token::BracketR);
         array_dims += 1;
-        if cur.nesting.exceeds(ref_depth + array_dims) {
-            return Err(cur.add_nesting_error());
-        }
+        cur.check_nesting(ref_depth + array_dims)?;
         base = TypeSpec::Array(Box::new(base), size);
     }
 

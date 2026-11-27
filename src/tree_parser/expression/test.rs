@@ -1,4 +1,6 @@
 use super::*;
+use crate::base::CodeParseError;
+use crate::token_parser::PrettyToken;
 
 // テストヘルパー: トークン生成関数
 fn token_number(value: i64) -> PrettyToken {
@@ -1078,4 +1080,34 @@ fn test_location_at_eof_uses_last_token_position() {
     };
     assert!(matches!(rhs.expression, Expression::Invalid(_)));
     assert_eq!(rhs.location, SourceLocation::new(5, 5));
+}
+
+/// 式パーサと文パーサの両方で記録したエラーが記録順に並び、`Invalid(i)` がエラー列全体での通し番号になる
+/// （ParserCursor を共有する前は、ブロック内の `Invalid(i)` は子の Builder のローカルなインデックスだった）
+#[test]
+fn test_errors_from_both_builders_keep_order_and_global_index() {
+    // `(1 ]` で式パーサが 1 件目、ブロック内の `1 + ;` で文パーサ経由の式パーサが 2 件目を記録する
+    let tokens = crate::token_parser::parse_to_tokens("(1 ] + { 1 + ; }").expect("tokenize failed");
+    let (e, errs) = parse_expr(tokens);
+    assert_eq!(errs.len(), 2, "{:?}", errs);
+    assert!(errs[0].message.contains("expected ')'"), "{:?}", errs);
+    assert!(errs[1].message.contains("unexpected token"), "{:?}", errs);
+
+    let Expression::Operation2(Operator2::Plus, _, rhs) = &e.expression else {
+        panic!("expected Operation2: {:?}", e.expression);
+    };
+    let Expression::Block(stats) = &rhs.expression else {
+        panic!("expected Block: {:?}", rhs.expression);
+    };
+    let Statement::Expression(inner) = &stats[0].statement else {
+        panic!("expected expression statement: {:?}", stats[0].statement);
+    };
+    let Expression::Operation2(Operator2::Plus, _, invalid) = &inner.expression else {
+        panic!("expected Operation2: {:?}", inner.expression);
+    };
+    assert!(
+        matches!(invalid.expression, Expression::Invalid(1)),
+        "{:?}",
+        invalid.expression
+    );
 }

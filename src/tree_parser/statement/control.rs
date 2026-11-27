@@ -49,7 +49,6 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
     }
 
     /// `repeat:` キーワードを消費して repeat 文をパースし、Statement::For に脱糖する。
-    /// `repeat:` 文を解析する
     ///
     /// `repeat:` は `for:` とブロック式に脱糖され、本体が構文木の 2 段下に置かれるため、
     /// 本体などの部分式をネスト 2 段深い位置として解析する。

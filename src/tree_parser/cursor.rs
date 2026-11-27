@@ -8,7 +8,7 @@ use crate::base::CodeParseError;
 use crate::code_parse_error;
 use crate::token_parser::{PrettyToken, Token, TokenInfo};
 
-use super::nesting::NestingTracker;
+use super::nesting::{NestingTracker, SavedPeak};
 use super::NESTING_TOO_DEEP_MESSAGE;
 
 /// 構文解析中のトークン位置・エラー列・ネスト深度を保持するカーソル
@@ -21,7 +21,7 @@ pub(super) struct ParserCursor<'b: 'a, 'a> {
     /// 解析中に記録したエラー。`Expression::Invalid(usize)` / `Statement::Invalid(usize)` はこの Vec のインデックスを指す
     errors: Vec<CodeParseError>,
     /// 構文木のネスト深度
-    pub(super) nesting: NestingTracker,
+    nesting: NestingTracker,
     /// 入力の最後のトークンの `code_pointer`（トークンがなければ 0）。EOF 時の位置として使う
     eof_pos: usize,
 }
@@ -110,14 +110,21 @@ impl<'b: 'a, 'a> ParserCursor<'b, 'a> {
         }
     }
 
+    /// 現在の深さに `extra` 段加えると上限（`MAX_NESTING_DEPTH`）を超える場合、エラーを記録して
+    /// そのインデックスを `Err` で返す（深さは変えない）
+    pub(super) fn check_nesting(&mut self, extra: usize) -> Result<(), usize> {
+        if self.nesting.exceeds(extra) {
+            return Err(self.add_nesting_error());
+        }
+        Ok(())
+    }
+
     /// ネストを `levels` 段深くする
     ///
     /// 上限（`MAX_NESTING_DEPTH`）を超える場合は深くせず（トークンも消費せず）、
     /// エラーを記録してそのインデックスを `Err` で返す。成功時は対応する `leave_nesting` を呼ぶこと。
     pub(super) fn enter_nesting(&mut self, levels: usize) -> Result<(), usize> {
-        if self.nesting.exceeds(levels) {
-            return Err(self.add_nesting_error());
-        }
+        self.check_nesting(levels)?;
         self.nesting.enter(levels);
         Ok(())
     }
@@ -125,5 +132,20 @@ impl<'b: 'a, 'a> ParserCursor<'b, 'a> {
     /// `enter_nesting` で深くしたネストを戻す
     pub(super) fn leave_nesting(&mut self, levels: usize) {
         self.nesting.leave(levels);
+    }
+
+    /// 現在の深さから `height` 段の部分木を作ったことを記録する（`NestingTracker::record_height`）
+    pub(super) fn record_height(&mut self, height: usize) {
+        self.nesting.record_height(height);
+    }
+
+    /// 部分木の高さの計測を始める（`NestingTracker::begin_measure`）
+    pub(super) fn begin_measure(&mut self) -> SavedPeak {
+        self.nesting.begin_measure()
+    }
+
+    /// 部分木の高さの計測を終え、到達した高さを返す（`NestingTracker::end_measure`）
+    pub(super) fn end_measure(&mut self, saved: SavedPeak) -> usize {
+        self.nesting.end_measure(saved)
     }
 }

@@ -181,3 +181,19 @@ fn test_malformed_nested_index_terminates() {
     // エラー回復中に後置演算子の連鎖で深い構文木を作らないこと
     assert_too_deep(&main_returning(&"a[".repeat(MAX_NESTING_DEPTH * 8)));
 }
+
+#[test]
+fn test_block_operand_of_chain_across_builders() {
+    // ブロック式（文パーサで解析）が長い連鎖の左端のオペランドになっている形。
+    // ブロックの段数・連鎖の長さは個別には上限内だが、合わせた構文木の深さは上限を超える。
+    // 文パーサ内で到達した深さが式パーサの部分木の高さの計測に反映されることを確かめる
+    // （ParserCursor で NestingTracker を共有する前は、深さを引数・戻り値で受け渡していた）
+    let mut block = "1".to_string();
+    for _ in 0..40 {
+        block = format!("{{ {}; }}", block);
+    }
+    let chain = vec!["1"; 60].join(" + ");
+    assert_ok(&main_returning(&block));
+    assert_ok(&main_returning(&chain));
+    assert_too_deep(&main_returning(&format!("{} + {}", block, chain)));
+}

@@ -1,9 +1,4 @@
-#[cfg(test)]
-use std::iter;
-
 use crate::token_parser::{Keyword, TokenInfo};
-#[cfg(test)]
-use crate::{base::CodeParseError, token_parser::PrettyToken};
 use crate::{base::SourceLocation, token_parser::Token};
 
 use super::cursor::ParserCursor;
@@ -120,9 +115,9 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
 
     /// `f` を実行し、その結果の部分木の高さ（現在の深さから到達した最大深さまでの段数）を返す
     fn measured<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> (T, usize) {
-        let saved_peak = self.cur.nesting.begin_measure();
+        let saved_peak = self.cur.begin_measure();
         let r = f(self);
-        let height = self.cur.nesting.end_measure(saved_peak);
+        let height = self.cur.end_measure(saved_peak);
         (r, height)
     }
 
@@ -152,13 +147,12 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
             height = height.max(right_height) + 1;
             let start = left.location.start;
             let end = right.location.end;
-            if self.cur.nesting.exceeds(height) {
-                let e = self.cur.add_nesting_error();
+            if let Err(e) = self.cur.check_nesting(height) {
                 return self.located(Expression::Invalid(e), start, end);
             }
             left = self.located(Expression::Operation2(op, left, right), start, end);
         }
-        self.cur.nesting.record_height(height);
+        self.cur.record_height(height);
         left
     }
 
@@ -481,14 +475,13 @@ impl<'c, 'b: 'a, 'a> ExpressionBuilder<'c, 'b, 'a> {
             } else {
                 break;
             }
-            if self.cur.nesting.exceeds(height) {
-                let e = self.cur.add_nesting_error();
+            if let Err(e) = self.cur.check_nesting(height) {
                 let end = self.cur.current_pos();
                 return self.located(Expression::Invalid(e), start, end);
             }
         }
 
-        self.cur.nesting.record_height(height);
+        self.cur.record_height(height);
         result
     }
 
@@ -710,8 +703,8 @@ pub(super) fn parse_expression(cur: &mut ParserCursor) -> Box<LocatedExpression>
 /// 式を 1 つ解析する入口（単体テスト用）
 #[cfg(test)]
 pub(super) fn parse_to_expression_tree_root(
-    iter: &mut iter::Peekable<std::slice::Iter<PrettyToken>>,
-) -> (Box<LocatedExpression>, Vec<CodeParseError>) {
+    iter: &mut std::iter::Peekable<std::slice::Iter<crate::token_parser::PrettyToken>>,
+) -> (Box<LocatedExpression>, Vec<crate::base::CodeParseError>) {
     let mut cur = ParserCursor::new(iter);
     let e = parse_expression(&mut cur);
     (e, cur.into_errors())
