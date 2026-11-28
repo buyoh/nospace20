@@ -1,0 +1,32 @@
+{% macro missing(text="N/A") %}<span class='missing'>{{ text }}</span>{% endmacro %}
+
+{% macro metric_cell(c) %}<td data-v="{{ c.data_v }}">{% if c.value is none %}{{ missing() }}{% else %}{{ c.value }}{% endif %}</td>{% endmacro %}
+
+{% macro total_cell(v) %}{% if v is none %}<td>{{ missing("—") }}</td>{% else %}<td><strong>{{ v }}</strong></td>{% endif %}{% endmacro %}
+
+{% macro diff(d) %}{% if d.css is none %}<span>{{ d.text }}</span>{% else %}<span class="{{ d.css }}">{{ d.text }}</span>{% endif %}{% endmacro %}
+
+{% macro total_label() %}<td class="name-col" style="cursor:default"><strong>Total</strong></td>{% endmacro %}
+
+{% macro error_text(text) %}<p style="color:#b02020">&#x274C; {{ text }}</p>{% endmacro %}
+
+{% macro bars(items) %}
+{% if not items %}
+<p class='missing'>No instruction counts</p>
+{% else %}
+{% for b in items %}
+<div class="instr-bar-container"><div class="instr-bar-label">{{ b.label }}</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:{{ b.width_pct }}%"></div></div><div class="instr-bar-value">{{ b.value }}</div></div>
+{% endfor %}
+{% endif %}
+{% endmacro %}
+
+{% macro stat(s) %}<div class='stat-item'><div class='stat-label'>{{ s.label }}</div>{% if s.value is none %}{{ missing() }}{% else %}<span class='stat-value'>{{ s.value }}</span>{% endif %}</div>{% endmacro %}
+
+{# 詳細の枠。中身は {% call m.detail(d) %} ... {% endcall %} で渡す #}
+{% macro detail(d) %}
+<div class="detail-section">
+<div class="detail-header">▶ {{ d.name }}</div>
+<div class="detail-body" id="{{ d.detail_id }}">
+{{ caller() }}
+</div></div>
+{% endmacro %}

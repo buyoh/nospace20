@@ -1,31 +1,52 @@
-"""difflib による差分と、長い出力の省略の HTML 断片。"""
+"""difflib による差分と、長い出力の省略（表示用のデータを返す。HTML はテンプレートが作る）。"""
 
 from __future__ import annotations
 
 import difflib
-from html import escape
+from dataclasses import dataclass
 
 MAX_LINES = 200  # これを超える出力は先頭と末尾だけを表示する
 
 
-def pre_block(text: str, css_class: str = "out") -> str:
-    """テキストを <pre> にする。MAX_LINES 行を超えたら先頭と末尾だけ"""
+@dataclass(frozen=True)
+class Excerpt:
+    """長いテキストの表示用の抜粋（MAX_LINES 行を超えたら先頭と末尾だけ）"""
+
+    head: str  # 省略しないときは元のテキスト全体
+    omitted_lines: int = 0  # 0 なら省略なし
+    tail: str = ""
+
+
+@dataclass(frozen=True)
+class DiffLine:
+    """unified diff の 1 行と、その種類（CSS クラス名: hdr | add | del | hunk | ctx）"""
+
+    css: str
+    text: str
+
+
+def excerpt(text: str) -> Excerpt:
     lines = text.splitlines()
-    if len(lines) > MAX_LINES:
-        half = MAX_LINES // 2
-        omitted = len(lines) - MAX_LINES
-        body = (
-            escape("\n".join(lines[:half]))
-            + f'\n<span class="omit">... {omitted} lines omitted ...</span>\n'
-            + escape("\n".join(lines[-half:]))
-        )
-    else:
-        body = escape(text)
-    return f'<pre class="{css_class}">{body}</pre>'
+    if len(lines) <= MAX_LINES:
+        return Excerpt(text)
+    half = MAX_LINES // 2
+    return Excerpt("\n".join(lines[:half]), len(lines) - MAX_LINES, "\n".join(lines[-half:]))
 
 
-def unified_diff(old: str, new: str, old_label: str, new_label: str) -> str:
-    """行単位の unified diff を色付きの <pre> にする。差が無ければ空文字列"""
+def _line_css(line: str) -> str:
+    if line.startswith(("+++", "---", "\\")):
+        return "hdr"
+    if line.startswith("+"):
+        return "add"
+    if line.startswith("-"):
+        return "del"
+    if line.startswith("@@"):
+        return "hunk"
+    return "ctx"
+
+
+def unified_diff(old: str, new: str, old_label: str, new_label: str) -> tuple[DiffLine, ...]:
+    """行単位の unified diff。差が無ければ空のタプル"""
     # 末尾の改行だけの違いも見えるよう、改行を含めて比べる
     diff = difflib.unified_diff(
         old.splitlines(keepends=True), new.splitlines(keepends=True), fromfile=old_label, tofile=new_label
@@ -37,23 +58,7 @@ def unified_diff(old: str, new: str, old_label: str, new_label: str) -> str:
         else:
             lines.append(line)
             lines.append("\\ No newline at end of text")
-    if not lines:
-        return ""
     if len(lines) > MAX_LINES:
         omitted = len(lines) - MAX_LINES
         lines = lines[:MAX_LINES] + [f"... {omitted} diff lines omitted ..."]
-    rendered = []
-    for line in lines:
-        if line.startswith(("+++", "---", "\\")):
-            css = "hdr"
-        elif line.startswith("+"):
-            css = "add"
-        elif line.startswith("-"):
-            css = "del"
-        elif line.startswith("@@"):
-            css = "hunk"
-        else:
-            css = "ctx"
-        rendered.append(f'<span class="{css}">{escape(line)}</span>')
-    # 各行の span は display: block なので、改行を挟むと空行が入る
-    return '<pre class="diff">' + "".join(rendered) + "</pre>"
+    return tuple(DiffLine(_line_css(line), line) for line in lines)

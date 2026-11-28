@@ -6,4 +6,5 @@
 /pkg/
 /pkg-*/
 /tools/version-diff-report/.venv
+/tools/profile-report/.venv
 __pycache__/

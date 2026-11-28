@@ -1,0 +1,32 @@
+{% extends "base.html.j2" %}
+{% block title %}{{ view.title }}{% endblock %}
+{% block body %}
+<h1>{{ view.title }}</h1>
+<p class="muted">Generated {{ view.generated_at }} / commits up to {{ view.head_commit }}</p>
+<table>
+<thead>
+<tr><th rowspan="2">Pair</th><th rowspan="2">Date</th><th colspan="4">Tests changed</th><th colspan="5">Behavior</th><th rowspan="2">Build</th></tr>
+<tr><th>add</th><th>mod</th><th>del</th><th>moved</th><th>now ✓</th><th>now ✗</th><th>changed</th><th>same</th><th>error</th></tr>
+</thead>
+<tbody>
+{% for row in view.rows %}
+<tr>
+<td><a href="{{ row.href }}">{{ row.label }}</a></td>
+<td>{{ row.date }}</td>
+{% if row.test_counts is none %}
+<td class="muted" colspan="4">(no test changes)</td>
+<td colspan="5"></td>
+{% else %}
+{% for c in row.test_counts %}
+<td class="num">{% if c.muted %}<span class="muted">{{ c.text }}</span>{% else %}{{ c.text }}{% endif %}</td>
+{% endfor %}
+{% for n in row.behavior_counts %}
+<td class="num">{{ n }}</td>
+{% endfor %}
+{% endif %}
+<td>{% for f in row.build_failures %}{% if not loop.first %} {% endif %}{{ f.version }}: <span class="failed">{{ f.label }}</span>{% else %}ok{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

@@ -119,9 +119,15 @@ def run_collect(args: argparse.Namespace, root: Path, work_dir: Path, data_dir: 
 
 
 def run_render(data_dir: Path, out_dir: Path) -> None:
-    from render.html_index import render_index
-    from render.html_pair import render_pair
-    from render.layout import pair_html_name
+    try:
+        from render.html_index import render_index
+        from render.html_pair import render_pair
+    except ModuleNotFoundError as e:
+        # render は Jinja2 を使う。venv の外の python3 で実行したときに案内する
+        if e.name not in ("jinja2", "markupsafe"):
+            raise
+        sys.exit("error: Jinja2 is not installed; run tools/version-diff-report/run.sh render")
+    from render.display import pair_html_name
     from render.loader import load_index, load_pair
     from report_schema.codec import SchemaDecodeError, SchemaVersionError
 

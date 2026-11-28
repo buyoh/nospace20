@@ -21,7 +21,7 @@ if [ -f "./profile-reports/profile-latest.json" ]; then
 fi
 ln -s "${PROFILE_FILENAME_PREFIX}.json" "./profile-reports/profile-latest.json"
 
-# tools/profile-report.py を使って、最新の比較プロファイルレポートを作成。profile-latestはリンクなので含めない。
+# tools/profile-report を使って、最新の比較プロファイルレポートを作成。profile-latestはリンクなので含めない。
 
 # 非allocの比較レポート生成
 COMPARE_ARGS=()
@@ -35,7 +35,7 @@ for f in ./profile-reports/profile-c*v*.json; do
 done
 
 if [ ${#COMPARE_ARGS[@]} -gt 0 ]; then
-  python3 tools/profile-report.py "${COMPARE_ARGS[@]}" \
+  tools/profile-report/run.sh "${COMPARE_ARGS[@]}" \
     -o "./profile-reports/profile-compare.html"
 fi
 
@@ -49,6 +49,6 @@ for f in ./profile-reports/profile-c*v*-alloc.json; do
 done
 
 if [ ${#COMPARE_ALLOC_ARGS[@]} -gt 0 ]; then
-  python3 tools/profile-report.py "${COMPARE_ALLOC_ARGS[@]}" \
+  tools/profile-report/run.sh "${COMPARE_ALLOC_ARGS[@]}" \
     -o "./profile-reports/profile-compare-alloc.html"
 fi

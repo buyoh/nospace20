@@ -1,0 +1,63 @@
+{# ペアのページの部品 #}
+{% import "macros.html.j2" as m %}
+
+{% macro version_header(v) %}<span title="{{ v.cli_title }}">{{ v.name }} <span class="muted">({{ v.short_commit }}, {{ v.date }})</span></span>{% endmacro %}
+
+{% macro chip(c) %}<button class="chip" data-axis="{{ c.axis }}" data-value="{{ c.value }}">{{ c.label }} {{ c.count }}</button>{% endmacro %}
+
+{% macro test_row(t) %}
+<details class="test" data-kind="{{ t.kind }}" data-cls="{{ t.classification }}">
+<summary><span>{{ t.kind_label }}</span><span>{{ t.classification_label }}</span><span class="path">{{ t.short_path }}{% if t.excluded_self %}<span class="badge">excluded: whitespace-self</span>{% endif %}</span><span>{{ t.type }}</span><span>{{ m.result_cell(t.old_cell) }}</span><span>{{ m.result_cell(t.new_cell) }}</span></summary>
+<div class="body">
+{{ test_body(t.body) }}
+</div>
+</details>
+{% endmacro %}
+
+{% macro test_body(b) %}
+<p><b>{{ b.base_path }}</b> ({{ b.kind }}{{ b.changed_parts }}) <span class="muted">name: {{ b.name }}</span><br><span class="muted">comment: {{ b.comment }} / std_ext: {{ b.std_ext }} / exclude_std_ext: {{ b.exclude_std_ext }} / exclude_targets: {{ b.exclude_targets }}</span></p>
+{% if b.input_changes is not none %}
+<h4>Input changes</h4>
+{% for d in b.input_changes.diffs %}
+{{ m.diff(d) }}
+{% else %}
+<p class="muted">(no content changes)</p>
+{% endfor %}
+{% endif %}
+{% for i in b.inputs %}
+{{ input_section(i) }}
+{% endfor %}
+{% endmacro %}
+
+{% macro input_section(i) %}
+<h4>Input: {{ i.rev_name }} ({{ i.role }}){% if i.self_check_note is not none %} <span class="fail">self-check failed: {{ i.self_check_note }}</span>{% endif %}</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns){% if i.source_truncated %} (truncated){% endif %}</h4>{{ m.pre(i.source) }}</div>
+<div class="box"><h4>expected (check.json)</h4>{{ m.pre(i.check) }}</div>
+</div>
+{% for c in i.cases %}
+{{ case_section(c) }}
+{% endfor %}
+{% endmacro %}
+
+{% macro case_section(c) %}
+{% if c.header is not none %}
+<div class="label">case: {{ c.header.name }} — {{ c.header.classification_label }}</div>
+{% if c.header.stdin is not none %}
+<div class="label">stdin</div>{{ m.pre(c.header.stdin) }}
+{% endif %}
+{% if c.header.expected_stdout is not none %}
+<div class="label">expected stdout</div>{{ m.pre(c.header.expected_stdout) }}
+{% endif %}
+{% endif %}
+<div class="cols">
+{{ m.run_box(c.old_run) }}
+{{ m.run_box(c.new_run) }}
+</div>
+{% if c.output_diffs %}
+<div class="label">output diff</div>
+{% for d in c.output_diffs %}
+{{ m.diff(d) }}
+{% endfor %}
+{% endif %}
+{% endmacro %}

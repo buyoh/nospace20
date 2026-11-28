@@ -1,6 +1,4 @@
-"""HTML に埋め込む CSS・JS（外部ファイル・CDN は使わない）。"""
 
-CSS = """
 :root {
   --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de; --panel: #f6f8fa;
   --pass: #1a7f37; --fail: #cf222e; --na: #8c959f; --warn: #9a6700; --link: #0969da;
@@ -60,27 +58,3 @@ pre.diff .hunk { color: var(--hunk); } pre.diff .hdr { color: var(--muted); }
   details.test > summary, .head-row { grid-template-columns: 50px 1fr; }
   .cols { grid-template-columns: 1fr; }
 }
-"""
-
-# 種類と分類の 2 軸でそれぞれ OR、軸の間は AND。JS が無効なら全行が見える
-JS = """
-(function () {
-  var active = { kind: new Set(), cls: new Set() };
-  function apply() {
-    document.querySelectorAll('details.test').forEach(function (row) {
-      var okKind = active.kind.size === 0 || active.kind.has(row.dataset.kind);
-      var okCls = active.cls.size === 0 || active.cls.has(row.dataset.cls);
-      row.classList.toggle('hidden', !(okKind && okCls));
-    });
-  }
-  document.querySelectorAll('button.chip').forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      var set = active[chip.dataset.axis];
-      var value = chip.dataset.value;
-      if (set.has(value)) { set.delete(value); } else { set.add(value); }
-      chip.classList.toggle('on', set.has(value));
-      apply();
-    });
-  });
-})();
-"""

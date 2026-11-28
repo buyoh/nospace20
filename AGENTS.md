@@ -48,7 +48,7 @@ tools/
   vscode-ext/      # VS Code 拡張のビルド・検証ツール
   wasm-test/       # WASM ビルドのテスト
   wsc-install/     # whitespacers (wsc) のインストール先
-  profile-report.py  # プロファイルレポート生成
+  profile-report/  # プロファイルレポート生成（JSON → HTML。Python + venv）
   setup-wsc.sh     # wsc セットアップスクリプト
   version-diff-report/  # バージョン間テスト差分レポート（収集 → JSON → HTML。Python + venv）
 ```

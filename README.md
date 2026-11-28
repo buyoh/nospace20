@@ -111,7 +111,7 @@ tools/version-diff-report/run.sh --help
 
 - JSON data: `tmp/version-diff-report/data/` (`collect`), HTML report: `tmp/version-diff-report/report/index.html` (`render`)
 - Each tag is built once (debug profile) and its binaries are cached in `tmp/version-diff-report/bin/`
-- Unit tests: `tools/version-diff-report/.venv/bin/python -m unittest discover -s tools/version-diff-report/tests -t tools/version-diff-report`
+- Unit tests: `tools/version-diff-report/.venv/bin/python -m unittest discover -s tools/version-diff-report/tests -t tools/version-diff-report` (run `tools/version-diff-report/run.sh --help` once first, so that the venv has the dependencies)
 
 ## docs
 

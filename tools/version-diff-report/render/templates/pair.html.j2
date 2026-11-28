@@ -1,0 +1,60 @@
+{% extends "base.html.j2" %}
+{% import "macros.html.j2" as m %}
+{% import "pair_macros.html.j2" as p %}
+{% block title %}{{ view.title }}{% endblock %}
+{% block body %}
+<h1>{{ view.title }}</h1>
+<p>{{ p.version_header(view.old) }} → {{ p.version_header(view.new) }}</p>
+{% for f in view.build_failures %}
+<div class="box"><h4>{{ f.version }}: build <span class="failed">{{ f.label }}</span></h4>{{ m.pre(f.log) }}</div>
+{% endfor %}
+{% if view.chips is not none %}
+<div class="chips">
+{% for c in view.chips.kinds %}
+{{ p.chip(c) }}
+{% endfor %}
+</div>
+<div class="chips">
+{% for c in view.chips.classifications %}
+{{ p.chip(c) }}
+{% endfor %}
+{% if view.chips.moved_count %}
+<span class="muted">(+ {{ view.chips.moved_count }} moved)</span>
+{% endif %}
+</div>
+{% endif %}
+{% if view.release_notes is not none %}
+<details><summary>Release notes (VERSION.md "{{ view.release_notes.heading }}" at {{ view.release_notes.rev_name }})</summary>{{ m.pre(view.release_notes.body) }}</details>
+{% endif %}
+{% if not view.has_changes %}
+<p>No test changes between {{ view.old.name }} and {{ view.new.name }}</p>
+{% else %}
+<div class="legend">✓ pass / ✗ fail / – not applicable (build failed). △ marks a test whose expectation does not hold on the CLI path even with its own version (self-check failed); its pass/fail flips are reported as <b>changed</b>, not as now passes / now fails. "unverified" lists expectations the CLI cannot check (e.g. the phase of a syntax error; semantic errors also pass as syntax errors).</div>
+<h2>Tests</h2>
+<div class="head-row"><span>Kind</span><span>Behavior</span><span>Test</span><span>Type</span><span>{{ view.old.name }}</span><span>{{ view.new.name }}</span></div>
+{% for t in view.tests %}
+{{ p.test_row(t) }}
+{% endfor %}
+{% if view.moved %}
+<h2>Moved (content unchanged, not executed)</h2>
+<ul>
+{% for mv in view.moved %}
+<li>{{ mv.old_base_path }} → {{ mv.new_base_path }} <span class="muted">({{ mv.name }})</span></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+{% if view.unsupported %}
+<h2>Unsupported manifest entries (not executed)</h2>
+<ul>
+{% for u in view.unsupported %}
+<li>{{ u.name }} <span class="muted">{{ u.reason }} (type: {{ u.type }}) at {{ u.rev_name }}</span></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if view.has_changes %}
+<script>{{ asset("report.js") }}</script>
+{% endif %}
+{% endblock %}

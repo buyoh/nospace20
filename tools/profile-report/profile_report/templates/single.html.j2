@@ -1,0 +1,55 @@
+{% extends "base.html.j2" %}
+{% import "macros.html.j2" as m %}
+{% block body %}
+<h1>Whitespace VM Profile Report</h1>
+<p class="subtitle">Source: {{ view.source_label }} &nbsp;|&nbsp; Generated: {{ view.generated_at }}</p>
+<h2>Summary</h2>
+<div class="table-wrap">
+<table class="sortable">
+<thead><tr>
+<th>Name</th><th>Result</th>
+{% for name in view.metric_names %}
+<th>{{ name }}</th>
+{% endfor %}
+</tr></thead>
+<tbody>
+{% for row in view.rows %}
+<tr{% if row.error_row %} class="error-row"{% endif %}>
+<td class="name-col" data-detail="{{ row.detail_id }}">{{ row.name }}</td>
+{% if row.execution is not none %}
+<td class="result-col">{{ row.execution.result }}</td>
+{% for c in row.execution.cells %}
+{{ m.metric_cell(c) }}
+{% endfor %}
+{% else %}
+<td colspan="{{ view.error_colspan }}" style="text-align:left">&#x274C; {{ row.error }}</td>
+{% endif %}
+</tr>
+{% endfor %}
+</tbody>
+<tfoot><tr>
+{{ m.total_label() }}
+<td></td>
+{% for v in view.totals %}
+{{ m.total_cell(v) }}
+{% endfor %}
+</tr></tfoot>
+</table></div>
+<h2>Details</h2>
+{% for d in view.details %}
+{% call m.detail(d) %}
+{% if d.execution is none %}
+{{ m.error_text(d.error) }}
+{% else %}
+<p><strong>Result:</strong> {{ d.execution.result }} &nbsp; <strong>Total Steps:</strong> {{ d.execution.total_steps }}</p>
+<div class='stat-grid'>
+{% for s in d.execution.stats %}
+{{ m.stat(s) }}
+{% endfor %}
+</div>
+<h3>Instruction execution counts</h3>
+{{ m.bars(d.execution.bars) }}
+{% endif %}
+{% endcall %}
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html.j2" %}
+{% import "macros.html.j2" as m %}
+{% block body %}
+<h1>Whitespace VM Profile Comparison</h1>
+<p class="subtitle">Sources: {{ view.sources }} &nbsp;|&nbsp; Generated: {{ view.generated_at }}</p>
+<h2>Comparison Tables</h2>
+{% for t in view.tables %}
+<h2>{{ t.metric_name }}</h2>
+<div class="table-wrap">
+<table class="sortable">
+<thead><tr><th>Name</th>
+{% for label in t.labels %}
+<th>{{ label }}</th>
+{% endfor %}
+<th>{{ t.diff_header }}</th>
+</tr></thead>
+<tbody>
+{% for row in t.rows %}
+<tr>
+<td class="name-col" data-detail="{{ row.detail_id }}">{{ row.name }}</td>
+{% for c in row.cells %}
+{{ m.metric_cell(c) }}
+{% endfor %}
+<td>{{ m.diff(row.diff) }}</td>
+</tr>
+{% endfor %}
+</tbody>
+<tfoot><tr>
+{{ m.total_label() }}
+{% for v in t.totals %}
+{{ m.total_cell(v) }}
+{% endfor %}
+<td>{{ m.diff(t.totals_diff) }}</td>
+</tr></tfoot>
+</table></div>
+{% endfor %}
+<h2>Details</h2>
+{% for d in view.details %}
+{% call m.detail(d) %}
+{% if d.columns is none %}
+<p class='missing'>No instruction count data</p>
+{% else %}
+<div class="two-col">
+{% for col in d.columns %}
+<div><h3>{{ col.label }}</h3>
+{% if col.missing %}
+<p class='missing'>No data</p>
+{% elif col.bars is not none %}
+{{ m.bars(col.bars) }}
+{% else %}
+{{ m.error_text(col.error) }}
+{% endif %}
+</div>
+{% endfor %}
+</div>
+{% endif %}
+{% endcall %}
+{% endfor %}
+{% endblock %}

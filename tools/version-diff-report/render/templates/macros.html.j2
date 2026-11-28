@@ -1,0 +1,31 @@
+{# 空白が表示に効く <pre> と差分は 1 行で書く。<pre> の中の改行は {{ "\n" }} で書く（trim_blocks が消すため） #}
+{% macro pre(e, css="out") %}<pre class="{{ css }}">{{ e.head }}{% if e.omitted_lines %}{{ "\n" }}<span class="omit">... {{ e.omitted_lines }} lines omitted ...</span>{{ "\n" }}{{ e.tail }}{% endif %}</pre>{% endmacro %}
+
+{# 各行の span は display: block なので、間に改行を入れない（空行になる） #}
+{% macro diff(lines) %}<pre class="diff">{% for l in lines %}<span class="{{ l.css }}">{{ l.text }}</span>{% endfor %}</pre>{% endmacro %}
+
+{% macro result_cell(c) %}<span class="{{ c.css }}" title="{{ c.title }}">{{ c.symbol }} {{ c.status }}</span>{% if c.note %} <span class="muted">({{ c.note }})</span>{% endif %}{% endmacro %}
+
+{% macro run_box(r) %}
+<div class="box">
+<h4>{{ r.version }}: <span class="{{ r.css }}">{{ r.symbol }} {{ r.verdict }}</span> {{ r.status }} <span class="muted">{{ r.elapsed_ms }} ms</span></h4>
+{% if r.reasons %}
+<div class="label">reasons: {{ r.reasons }}</div>
+{% endif %}
+{% if r.unverified %}
+<div class="label">unverified: {{ r.unverified }}</div>
+{% endif %}
+{% if r.traced is not none %}
+<div class="label">traced: {{ r.traced }}</div>
+{% endif %}
+{% for o in r.outputs %}
+<div class="label">{{ o.label }}{% if o.truncated %} (truncated){% endif %}</div>{{ pre(o.text) }}
+{% endfor %}
+{% if r.total_steps is not none %}
+<div class="label">total steps: {{ r.total_steps }}</div>
+{% endif %}
+{% if r.commands is not none %}
+{{ pre(r.commands, "cmd") }}
+{% endif %}
+</div>
+{% endmacro %}

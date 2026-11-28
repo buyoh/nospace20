@@ -8,7 +8,7 @@ Whitespace VM の実行パフォーマンスを計測・比較するためのツ
 | ツール | 説明 |
 |--------|------|
 | `examples/ws_profiler.rs` | nospace → Whitespace コンパイル＆プロファイル実行（YAML/JSON 出力） |
-| `tools/profile-report.py` | プロファイル結果（JSON）から HTML レポートを生成 |
+| `tools/profile-report/` | プロファイル結果（JSON）から HTML レポートを生成 |
 
 ## ws_profiler
 
@@ -30,7 +30,7 @@ cargo run --example ws_profiler -- file1.ns file2.ns
 ### JSON 出力
 
 `--json` フラグを指定すると、YAML の代わりに JSON 形式で出力する。
-`tools/profile-report.py` で読み込むにはこの形式が必要。
+`tools/profile-report` で読み込むにはこの形式が必要。
 
 ```bash
 # JSON 形式で出力
@@ -63,9 +63,9 @@ cargo run --example ws_profiler -- --json path/to/file.ns
 
 デフォルト（ファイル未指定）で使われるプロファイル対象は `resources/tests/profile-targets.yaml` に定義されている。
 
-## profile-report.py
+## profile-report
 
-`ws_profiler --json` の出力（JSON）を 1 つ以上受け取り、スタンドアロンの HTML レポートを生成する Python スクリプト。Python 3.8 以上、外部パッケージ不要。
+`ws_profiler --json` の出力（JSON）を 1 つ以上受け取り、スタンドアロンの HTML レポートを生成する Python のツール。Python 3.10 以上。HTML は Jinja2 のテンプレート（`tools/profile-report/profile_report/templates/`）で生成する。`tools/profile-report/run.sh` が初回の実行で `tools/profile-report/.venv` を作り、Jinja2 を入れる（ネットワークが要る）。
 
 ### 単体レポート
 
@@ -76,7 +76,7 @@ cargo run --example ws_profiler -- --json path/to/file.ns
 cargo run --example ws_profiler -- --json > tmp/profile.json
 
 # HTML レポートを生成
-python3 tools/profile-report.py tmp/profile.json -o tmp/report.html
+tools/profile-report/run.sh tmp/profile.json -o tmp/report.html
 ```
 
 ### 比較レポート
@@ -85,7 +85,7 @@ python3 tools/profile-report.py tmp/profile.json -o tmp/report.html
 
 ```bash
 # 2つの結果を比較
-python3 tools/profile-report.py tmp/before.json tmp/after.json -o tmp/compare.html
+tools/profile-report/run.sh tmp/before.json tmp/after.json -o tmp/compare.html
 ```
 
 ### ラベル付き比較
@@ -93,7 +93,7 @@ python3 tools/profile-report.py tmp/before.json tmp/after.json -o tmp/compare.ht
 `--label` オプションで直後の入力ファイルにラベルを付与できる。未指定時はファイル名がラベルになる。
 
 ```bash
-python3 tools/profile-report.py \
+tools/profile-report/run.sh \
   --label "v1.0" tmp/profile-v1.json \
   --label "v2.0" tmp/profile-v2.json \
   --label "v3.0" tmp/profile-v3.json \
@@ -103,7 +103,7 @@ python3 tools/profile-report.py \
 ### コマンドライン引数
 
 ```
-usage: profile-report.py [-h] [-o OUTPUT] [--label LABEL] input [input ...]
+usage: tools/profile-report/run.sh [-h] [-o OUTPUT] [--label LABEL] input [input ...]
 
 positional arguments:
   input          プロファイル JSON ファイル（1つ以上）
@@ -134,11 +134,18 @@ cargo run --example ws_profiler -- --json > tmp/profile-before.json
 cargo run --example ws_profiler -- --json > tmp/profile-after.json
 
 # 4. 比較レポートを生成
-python3 tools/profile-report.py \
+tools/profile-report/run.sh \
   --label "before" tmp/profile-before.json \
   --label "after" tmp/profile-after.json \
   -o tmp/profile-compare.html
 
 # 5. ブラウザで確認
 open tmp/profile-compare.html
+```
+
+## profile-report の Unit テスト
+
+```bash
+tools/profile-report/run.sh --help   # 先に venv を用意する（Jinja2 を入れる）
+tools/profile-report/.venv/bin/python -m unittest discover -s tools/profile-report/tests -t tools/profile-report
 ```

@@ -1,7 +1,7 @@
 import unittest
 from dataclasses import replace
 
-from render.diff_view import MAX_LINES, pre_block, unified_diff
+from render.diff_view import MAX_LINES, DiffLine, excerpt, unified_diff
 from render.html_index import render_index
 from render.html_pair import render_pair
 from report_schema import codec
@@ -79,21 +79,43 @@ class RenderHtmlTest(unittest.TestCase):
 
     def test_long_output_is_shortened(self):
         text = "\n".join(str(i) for i in range(MAX_LINES + 50))
-        html = pre_block(text)
-        self.assertIn("50 lines omitted", html)
-        self.assertNotIn(">120\n", html)
+        e = excerpt(text)
+        self.assertEqual(e.omitted_lines, 50)
+        self.assertTrue(e.head.endswith("\n99"))
+        self.assertTrue(e.tail.startswith("150\n"))
+        self.assertEqual(excerpt("a\nb\n").head, "a\nb\n")
+
+    def test_long_output_is_shortened_in_the_page(self):
+        pair = self.pair()
+        test = pair.tests[0]
+        long_source = "\n".join(str(i) for i in range(MAX_LINES + 50))
+        inp = replace(test.inputs[0], source=long_source)
+        html = render_pair(replace(pair, tests=(replace(test, inputs=(inp,)),)))
+        self.assertIn('99\n<span class="omit">... 50 lines omitted ...</span>\n150\n', html)
 
     def test_unified_diff(self):
-        self.assertEqual(unified_diff("a\n", "a\n", "x", "y"), "")
-        html = unified_diff("a\nb\n", "a\n<c>\n", "old", "new")
-        self.assertIn('<span class="del">-b</span>', html)
-        self.assertIn('<span class="add">+&lt;c&gt;</span>', html)
+        self.assertEqual(unified_diff("a\n", "a\n", "x", "y"), ())
+        lines = unified_diff("a\nb\n", "a\n<c>\n", "old", "new")
+        self.assertIn(DiffLine("del", "-b"), lines)
+        self.assertIn(DiffLine("add", "+<c>"), lines)
+        self.assertEqual(lines[0], DiffLine("hdr", "--- old"))
+
+    def test_diff_lines_have_no_newline_between_them(self):
+        pair = self.pair()
+        test = pair.tests[0]
+        case = replace(test.inputs[0].cases[0], differing_fields=("stdout",))
+        runs = replace(case.runs, new=replace(case.runs.new, stdout="other\n"))
+        inp = replace(test.inputs[0], cases=(replace(case, runs=runs),))
+        html = render_pair(replace(pair, tests=(replace(test, inputs=(inp,)),)))
+        start = html.index('<pre class="diff">')
+        block = html[start: html.index("</pre>", start)]
+        self.assertIn('<span class="add">+other</span>', block)
         # 各行は display: block の span なので、間に改行を入れない（空行になる）
-        self.assertNotIn("\n<span", html)
+        self.assertNotIn("\n", block)
 
     def test_trailing_newline_difference_is_visible(self):
-        html = unified_diff("a", "a\n", "old", "new")
-        self.assertIn("No newline at end of text", html)
+        lines = unified_diff("a", "a\n", "old", "new")
+        self.assertIn(DiffLine("hdr", "\\ No newline at end of text"), lines)
 
     def test_moved_only_pair(self):
         pair = replace(self.pair(), tests=())
