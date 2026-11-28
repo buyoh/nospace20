@@ -96,6 +96,23 @@ bash tools/setup-wsc.sh  # Once to setup wsc (Whitespace Compiler)
 cargo test -- --ignored
 ```
 
+## Version diff report
+
+Report how the results of `resources/tests` change between adjacent release tags (e.g. `v4.1.0` → `v4.2.0`).
+For each pair, the tests added, modified or deleted in `resources/tests` are run with the `nospace20` / `whitespace20` of both versions.
+
+```bash
+# Requires Python 3.10+. run.sh creates tools/version-diff-report/.venv on the first run.
+tools/version-diff-report/run.sh all                          # all adjacent pairs
+tools/version-diff-report/run.sh all --pair v4.1.0..v4.2.0    # one pair
+tools/version-diff-report/run.sh all --include-wip            # also <latest tag> → working tree
+tools/version-diff-report/run.sh --help
+```
+
+- JSON data: `tmp/version-diff-report/data/` (`collect`), HTML report: `tmp/version-diff-report/report/index.html` (`render`)
+- Each tag is built once (debug profile) and its binaries are cached in `tmp/version-diff-report/bin/`
+- Unit tests: `tools/version-diff-report/.venv/bin/python -m unittest discover -s tools/version-diff-report/tests -t tools/version-diff-report`
+
 ## docs
 
 TODO: English docs

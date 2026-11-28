@@ -5,3 +5,5 @@
 !/tools/wsc-install/README.md
 /pkg/
 /pkg-*/
+/tools/version-diff-report/.venv
+__pycache__/

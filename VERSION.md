@@ -10,6 +10,7 @@ MINOR
 
 PATCH
 
+- Tools: Add tools/version-diff-report to report how the results of the tests changed between adjacent versions (JSON data and HTML report)
 - Semantic analyzer: Build the scope resolvers of for statements and namespaces with helper methods, and move the merged import table into the resolver instead of copying it (internal cleanup, no behavior change)
 - Semantic analyzer: Add source locations to the errors from struct definition resolution (`recursive struct definition`, `field '...' cannot be void`, `size of struct '...' is too large`, `size of a field in '...' is too large`, `undefined struct type` of a field) and to `total size of variables in a scope is too large`
 - Semantic analyzer: Report a recursive struct definition only once per cycle (previously the same error was repeated, e.g. 8 times for `struct: P(a@Q); struct: Q(b@P);`)

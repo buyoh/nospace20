@@ -50,6 +50,7 @@ tools/
   wsc-install/     # whitespacers (wsc) のインストール先
   profile-report.py  # プロファイルレポート生成
   setup-wsc.sh     # wsc セットアップスクリプト
+  version-diff-report/  # バージョン間テスト差分レポート（収集 → JSON → HTML。Python + venv）
 ```
 
 ## テストについて
