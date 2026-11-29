@@ -1,0 +1,12 @@
+# 内側のスコープの変数は、外側の同名の alias を隠す（外側の y は x のまま） #
+func: __main() {
+  let: x(1);
+  alias: y(x);
+  {
+    let: y(5);
+    __puti(y);
+  };
+  __puti(y);
+  __puti(x);
+  __putc(10);
+}

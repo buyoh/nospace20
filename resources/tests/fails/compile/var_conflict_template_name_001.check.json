@@ -1,4 +1,6 @@
 {
   "type": "compile_error",
-  "contains": ["conflicts with alias"]
+  "contains": [
+    "already used"
+  ]
 }

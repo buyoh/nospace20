@@ -1,5 +1,0 @@
-# for の init ブロックの変数が constexpr と同名 #
-constexpr: K(1);
-func: __main() {
-  for: { let: K(0); } { K < 3; } { K += 1; } { __puti(K); };
-}

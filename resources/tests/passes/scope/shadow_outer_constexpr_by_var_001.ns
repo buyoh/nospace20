@@ -1,0 +1,10 @@
+# 内側のスコープの変数は、外側の同名の constexpr を隠す #
+constexpr: C(3);
+func: __main() {
+  {
+    let: C(5);
+    __puti(C);
+  };
+  __puti(C);
+  __putc(10);
+}

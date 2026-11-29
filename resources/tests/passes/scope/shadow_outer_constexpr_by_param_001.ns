@@ -1,0 +1,10 @@
+# 関数の引数は、外側の同名の constexpr を隠す #
+constexpr: N(3);
+func: f(N) {
+  return: N;
+}
+func: __main() {
+  __puti(f(1));
+  __puti(N);
+  __putc(10);
+}

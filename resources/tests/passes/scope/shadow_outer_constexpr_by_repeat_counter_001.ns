@@ -1,0 +1,10 @@
+# repeat のカウンタは、外側の同名の constexpr を隠す（本体は 2 回実行される） #
+constexpr: C(3);
+func: __main() {
+  repeat: C(0), 2, {
+    __puti(C);
+  };
+  __putc(32);
+  __puti(C);
+  __putc(10);
+}

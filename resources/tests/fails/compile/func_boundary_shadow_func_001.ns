@@ -1,0 +1,4 @@
+# エラーケース: 呼び出しの位置でも、関数の境界の外の非 static 変数 g が外側の関数 g を隠す #
+func: g() { return: 1; }
+func: outer() { let: g(2); func: inner() { return: g(); } return: inner(); }
+func: __main() { __puti(outer()); }

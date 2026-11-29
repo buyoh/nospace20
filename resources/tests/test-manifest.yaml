@@ -739,6 +739,11 @@ tests:
     path: scope_static_error_001
     comment: "Error: non-static variable access across function boundary"
 
+  - name: test_compile_error_func_boundary_shadow_global_001
+    type: compile_error
+    path: func_boundary_shadow_global_001
+    comment: "Error: nested function refers to the outer function's local even when a global of the same name exists"
+
   # Phase 5: child scope function access error
   - name: test_scope_scope_nested_func_child_access_error_001
     type: compile_error
@@ -807,9 +812,9 @@ tests:
     comment: "Nested functions / templates / namespaces inside a namespaced function (was internal panic)"
 
   - name: test_scope_final_shadow_nested_func_001
-    type: success_io
-    path: scope/final_shadow_nested_func_001
-    comment: "Nested function assigns to global x even when enclosing function has final x"
+    type: compile_error
+    path: final_shadow_nested_func_001
+    comment: "Error: nested function refers to the final x of the enclosing function (not skipped to the global x)"
 
   - name: test_compile_error_func_in_block_call_outside_001
     type: compile_error
@@ -847,9 +852,9 @@ tests:
     comment: "Nested function reads static of a block-local function (owning_func_index of block-local function)"
 
   - name: test_scope_func_in_block_static_vs_nonstatic_001
-    type: success_io
-    path: scope/func_in_block_static_vs_nonstatic_001
-    comment: "Block-local function skips enclosing block non-static and resolves to function static"
+    type: compile_error
+    path: func_in_block_static_vs_nonstatic_001
+    comment: "Error: block-local function finds the enclosing block non-static first (not skipped to the function static)"
 
   - name: test_scope_func_in_namespaced_func_block_ns_001
     type: success_io
@@ -1856,15 +1861,15 @@ tests:
     path: ref-alias
     comment: "Reference operator through an alias"
 
-  - name: test_compile_error_init_shadow_alias_001
-    type: compile_error
-    path: init_shadow_alias_001
-    comment: "Error: declaring a variable with the same name as an outer alias"
+  - name: test_init_shadow_alias_001
+    type: success_io
+    path: init-shadow-alias
+    comment: "Initialization of a variable hiding an outer alias does not write through the alias"
 
-  - name: test_compile_error_init_shadow_constexpr_001
-    type: compile_error
-    path: init_shadow_constexpr_001
-    comment: "Error: declaring a variable with the same name as an outer constexpr"
+  - name: test_init_shadow_constexpr_001
+    type: success_io
+    path: init-shadow-constexpr
+    comment: "A variable hiding an outer constexpr is initialized and referred to by its name"
 
   - name: test_compile_error_type_mismatch_001
     type: compile_error
@@ -2323,9 +2328,9 @@ tests:
     comment: "return in a function defined inside a static initializer is allowed (step 1)"
 
   - name: test_scope_static_init_inner_func_boundary_001
-    type: success_io
-    path: scope/static_init_inner_func_boundary_001
-    comment: "A function inside a static initializer skips the initializer's block variable and reads the same-named root static (step 1)"
+    type: compile_error
+    path: static_init_inner_func_boundary_001
+    comment: "Error: a function inside a static initializer refers to the initializer's block variable (not skipped to the same-named root static)"
 
   - name: test_scope_static_init_reads_static_001
     type: success_io
@@ -2557,9 +2562,9 @@ tests:
 
   # static-storage-unification review
   - name: test_scope_static_init_nested_func_skips_outer_local_001
-    type: success_io
-    path: scope/static_init_nested_func_skips_outer_local_001
-    comment: "Static initializer of a nested function skips the outer function's local and reads the same-named root static (review fix)"
+    type: compile_error
+    path: static_init_nested_func_skips_outer_local_001
+    comment: "Error: static initializer of a nested function refers to the outer function's local (not skipped to the same-named root static)"
 
   - name: test_namespace_namespace_local_shadows_import_001
     type: success_io
@@ -2608,50 +2613,50 @@ tests:
     comment: "Error: assigning to an element of a name that resolves to an inner constexpr hiding a final array"
 
   # ref-field-access-and-name-resolution 02: variable name conflicts
-  - name: test_compile_error_var_conflict_constexpr_outer_001
-    type: compile_error
-    path: var_conflict_constexpr_outer_001
-    comment: "Error: declaring a variable with the same name as an outer constexpr"
+  - name: test_scope_shadow_outer_constexpr_by_var_001
+    type: success_io
+    path: scope/shadow_outer_constexpr_by_var_001
+    comment: "An inner variable hides an outer constexpr of the same name"
 
   - name: test_compile_error_var_conflict_constexpr_same_001
     type: compile_error
     path: var_conflict_constexpr_same_001
-    comment: "Error: declaring a variable with the same name as a constexpr in the same scope (declared after it)"
+    comment: "Error: a variable and a constexpr with the same name in the same scope (regardless of the order)"
 
-  - name: test_compile_error_var_conflict_alias_001
-    type: compile_error
-    path: var_conflict_alias_001
-    comment: "Error: declaring a variable with the same name as an outer alias"
+  - name: test_scope_shadow_outer_alias_by_var_001
+    type: success_io
+    path: scope/shadow_outer_alias_by_var_001
+    comment: "An inner variable hides an outer alias of the same name"
 
-  - name: test_compile_error_var_conflict_param_001
-    type: compile_error
-    path: var_conflict_param_001
-    comment: "Error: a function parameter with the same name as a constexpr"
+  - name: test_scope_shadow_outer_constexpr_by_param_001
+    type: success_io
+    path: scope/shadow_outer_constexpr_by_param_001
+    comment: "A function parameter hides an outer constexpr of the same name"
 
-  - name: test_compile_error_var_conflict_repeat_alias_001
-    type: compile_error
-    path: var_conflict_repeat_alias_001
-    comment: "Error: a repeat counter with the same name as an alias"
+  - name: test_scope_shadow_outer_alias_by_repeat_counter_001
+    type: success_io
+    path: scope/shadow_outer_alias_by_repeat_counter_001
+    comment: "A repeat counter hides an outer alias of the same name (the counter is a variable of the repeat scope)"
 
-  - name: test_compile_error_var_conflict_repeat_constexpr_001
-    type: compile_error
-    path: var_conflict_repeat_constexpr_001
-    comment: "Error: a repeat counter with the same name as a constexpr"
+  - name: test_scope_shadow_outer_constexpr_by_repeat_counter_001
+    type: success_io
+    path: scope/shadow_outer_constexpr_by_repeat_counter_001
+    comment: "A repeat counter hides an outer constexpr of the same name"
 
-  - name: test_compile_error_var_conflict_static_001
-    type: compile_error
-    path: var_conflict_static_001
-    comment: "Error: a static variable with the same name as a constexpr"
+  - name: test_scope_shadow_outer_constexpr_by_static_001
+    type: success_io
+    path: scope/shadow_outer_constexpr_by_static_001
+    comment: "A static variable hides an outer constexpr of the same name"
 
   - name: test_compile_error_var_conflict_template_001
     type: compile_error
     path: var_conflict_template_001
-    comment: "Error: a variable with the same name as an alias parameter of a template"
+    comment: "Error: a variable in a template body with the same name as an alias parameter (the inserted constexpr)"
 
   - name: test_compile_error_var_conflict_template_name_001
     type: compile_error
     path: var_conflict_template_name_001
-    comment: "Error: a variable with the same name as the template (the self-recursion alias)"
+    comment: "Error: a variable in a template body with the same name as the template (the inserted self-recursion alias)"
 
   - name: test_inner_constexpr_shadows_var_001
     type: success_io
@@ -2671,30 +2676,30 @@ tests:
     comment: "Error: a struct-typed function parameter"
 
   # ref-field-access-and-name-resolution review round 1
-  - name: test_compile_error_var_conflict_namespace_001
-    type: compile_error
-    path: var_conflict_namespace_001
-    comment: "Error: a namespace variable with the same name as an outer constexpr"
+  - name: test_namespace_shadow_outer_constexpr_by_namespace_var_001
+    type: success_io
+    path: namespace/shadow_outer_constexpr_by_namespace_var_001
+    comment: "In a namespace, its own variable is found before a constexpr of the same name outside the namespace"
 
-  - name: test_compile_error_var_conflict_import_001
-    type: compile_error
-    path: var_conflict_import_001
-    comment: "Error: a variable with the same name as an imported constexpr"
+  - name: test_namespace_shadow_imported_constexpr_by_var_001
+    type: success_io
+    path: namespace/shadow_imported_constexpr_by_var_001
+    comment: "A local variable hides an imported constexpr of the same name"
 
-  - name: test_compile_error_var_conflict_for_init_001
-    type: compile_error
-    path: var_conflict_for_init_001
-    comment: "Error: a for init variable with the same name as a constexpr"
+  - name: test_scope_shadow_outer_constexpr_by_for_init_001
+    type: success_io
+    path: scope/shadow_outer_constexpr_by_for_init_001
+    comment: "A for init variable hides an outer constexpr of the same name"
 
-  - name: test_compile_error_var_conflict_param_alias_001
-    type: compile_error
-    path: var_conflict_param_alias_001
-    comment: "Error: a function parameter with the same name as an outer alias"
+  - name: test_scope_shadow_outer_alias_by_param_001
+    type: success_io
+    path: scope/shadow_outer_alias_by_param_001
+    comment: "A function parameter hides an outer alias of the same name"
 
   - name: test_compile_error_var_conflict_param_body_constexpr_001
     type: compile_error
     path: var_conflict_param_body_constexpr_001
-    comment: "Error: a function parameter with the same name as a constexpr in the function body"
+    comment: "Error: a function parameter and a constexpr in the function body with the same name"
 
   - name: test_compile_error_array_init_scalar_001
     type: compile_error
@@ -2746,3 +2751,119 @@ tests:
     type: compile_error
     path: return_in_namespace_mixed_001
     comment: "Error: a function ending with a namespace that does not return on every path is a mixed return"
+
+  # scope-first-name-lookup 01: scope-first lookup of variables, constexprs, aliases and functions
+  - name: test_scope_shadow_root_constexpr_by_func_var_001
+    type: success_io
+    path: scope/shadow_root_constexpr_by_func_var_001
+    comment: "A variable of a function body hides a root constexpr of the same name"
+
+  - name: test_namespace_shadow_imported_alias_by_var_001
+    type: success_io
+    path: namespace/shadow_imported_alias_by_var_001
+    comment: "A local variable hides an imported alias of the same name (the imported alias used to win)"
+
+  - name: test_scope_builtin_not_hidden_by_var_001
+    type: success_io
+    path: scope/builtin_not_hidden_by_var_001
+    comment: "A variable with the name of a builtin function does not hide the builtin in a call"
+
+  - name: test_namespace_alias_chain_in_namespace_001
+    type: success_io
+    path: namespace/alias_chain_in_namespace_001
+    comment: "A chain of aliases inside a namespace (was undefined variable)"
+
+  - name: test_scope_alias_named_as_builtin_001
+    type: success_io
+    path: scope/alias_named_as_builtin_001
+    comment: "An alias with the name of a builtin function takes precedence over the builtin"
+
+  - name: test_scope_repeat_bound_refers_to_counter_001
+    type: success_io
+    path: scope/repeat_bound_refers_to_counter_001
+    comment: "The bound of a repeat is evaluated in the scope of the counter: a bound with the name of the counter refers to the counter"
+
+  - name: test_scope_shadow_constexpr_self_init_compiles_001
+    type: success_io
+    path: scope/shadow_constexpr_self_init_compiles_001
+    comment: "A variable hiding an outer constexpr also hides it in its own initializer and before its declaration (compiles; the values are undefined, so the functions are not called)"
+
+  - name: test_compile_error_name_kind_var_hides_func_001
+    type: compile_error
+    path: name_kind_var_hides_func_001
+    comment: "Error: an inner variable hides an outer function, so the call is not a function"
+
+  - name: test_compile_error_name_kind_func_hides_var_001
+    type: compile_error
+    path: name_kind_func_hides_var_001
+    comment: "Error: an inner function hides an outer variable, so it cannot be used as a value"
+
+  - name: test_compile_error_name_kind_param_hides_self_func_001
+    type: compile_error
+    path: name_kind_param_hides_self_func_001
+    comment: "Error: a parameter with the name of the function hides the function in the recursive call"
+
+  - name: test_compile_error_name_kind_constexpr_hides_func_001
+    type: compile_error
+    path: name_kind_constexpr_hides_func_001
+    comment: "Error: an inner constexpr hides an outer function"
+
+  - name: test_compile_error_name_kind_alias_call_var_001
+    type: compile_error
+    path: name_kind_alias_call_var_001
+    comment: "Error: calling an alias whose target resolves to a variable"
+
+  - name: test_compile_error_name_kind_func_as_value_001
+    type: compile_error
+    path: name_kind_func_as_value_001
+    comment: "Error: a function used as a value (was undefined variable)"
+
+  - name: test_compile_error_name_kind_call_var_001
+    type: compile_error
+    path: name_kind_call_var_001
+    comment: "Error: calling a variable (was undefined function)"
+
+  - name: test_compile_error_func_boundary_shadow_constexpr_001
+    type: compile_error
+    path: func_boundary_shadow_constexpr_001
+    comment: "Error: a non-static variable outside the function boundary hides an outer constexpr (not resolved to the constexpr)"
+
+  - name: test_compile_error_func_boundary_shadow_func_001
+    type: compile_error
+    path: func_boundary_shadow_func_001
+    comment: "Error: a non-static variable outside the function boundary hides an outer function in a call"
+
+  - name: test_compile_error_static_init_shadow_constexpr_001
+    type: compile_error
+    path: static_init_shadow_constexpr_001
+    comment: "Error: a static initializer refers to a local variable hiding an outer constexpr (not resolved to the constexpr)"
+
+  - name: test_compile_error_name_conflict_constexpr_alias_001
+    type: compile_error
+    path: name_conflict_constexpr_alias_001
+    comment: "Error: a constexpr and an alias with the same name in the same scope (the alias used to win)"
+
+  - name: test_compile_error_name_conflict_constexpr_dup_001
+    type: compile_error
+    path: name_conflict_constexpr_dup_001
+    comment: "Error: duplicate constexpr in the same scope (the later one used to win)"
+
+  - name: test_compile_error_name_conflict_func_constexpr_001
+    type: compile_error
+    path: name_conflict_func_constexpr_001
+    comment: "Error: a function and a constexpr with the same name in the same scope"
+
+  - name: test_compile_error_name_conflict_func_alias_001
+    type: compile_error
+    path: name_conflict_func_alias_001
+    comment: "Error: a function and an alias with the same name in the same scope"
+
+  - name: test_compile_error_name_conflict_var_alias_001
+    type: compile_error
+    path: name_conflict_var_alias_001
+    comment: "Error: a variable and an alias with the same name in the same scope (regardless of the order)"
+
+  - name: test_compile_error_name_conflict_namespace_constexpr_001
+    type: compile_error
+    path: name_conflict_namespace_constexpr_001
+    comment: "Error: a variable and a constexpr with the same name in the same namespace"

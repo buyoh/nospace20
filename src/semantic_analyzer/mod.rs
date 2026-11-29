@@ -14,6 +14,7 @@
 //! - `alias`      : エイリアス収集・解決
 //! - `analysis_tables` : 全スコープで共有する表（関数表・グローバル領域の割り当て・static の初期化文）
 //! - `constexpr`  : コンパイル時定数
+//! - `name_conflict` : 同じスコープの名前の重複の検査（constexpr・alias と他の宣言）
 //! - `template`   : テンプレート展開
 //! - `return_analysis` : return 文制御フロー解析
 //! - `struct_resolver` : struct 定義の収集・解決
@@ -24,6 +25,7 @@ mod constexpr;
 mod exec_context;
 mod expression;
 mod function_table;
+mod name_conflict;
 mod place;
 mod program;
 mod return_analysis;
@@ -135,16 +137,12 @@ fn analyze_internal_with_parent(
     let is_function_scope = matches!(scope_type, ScopeType::Root | ScopeType::Function { .. });
 
     // 初期変数を登録（関数の引数）
-    let mut initial_arg_names: Vec<String> = Vec::new();
-    let mut initial_arg_location = 0usize;
     if let Some(InitialVars {
         vars,
         declaration_location,
     }) = initial_vars
     {
-        initial_arg_location = declaration_location;
         for (var_name, type_annot) in vars {
-            initial_arg_names.push(var_name.clone());
             let value_type = match type_annot {
                 None => ValueType::Int,
                 Some(spec) => match spec {
@@ -224,6 +222,10 @@ fn analyze_internal_with_parent(
         &mut tables.global_slots,
     )?;
 
+    // 同じスコープの constexpr・alias と、変数（引数を含む）・関数・他の constexpr・alias の重複を検査する
+    // （関数の本体の constexpr・alias にはテンプレートの alias パラメータ・自己再帰用に挿入されたものを含む）
+    name_conflict::check_same_scope_name_conflicts(statements, &scope.identifier_map)?;
+
     // 変数名からインデックスへのマッピングを先に構築（resolver で使用）
     // 配列サイズを考慮したスロットインデックスを使用
     // ここで合計が usize に収まることを検査する（ScopeBuilder::build() は同じ計算を検査済みとして扱う）
@@ -299,12 +301,6 @@ fn analyze_internal_with_parent(
         );
         new_resolver
     };
-
-    // 関数の引数の名前が alias・constexpr（外側・関数の本体・テンプレートの alias パラメータ）に
-    // 解決されないか検査する（解決されると引数を名前で参照できない）
-    for arg_name in &initial_arg_names {
-        statement::check_variable_name_conflict(&resolver, arg_name, initial_arg_location)?;
-    }
 
     // パス2: 文の変換（statement モジュールに委譲）
     let exec_statements = statement::convert_to_exec_statements(

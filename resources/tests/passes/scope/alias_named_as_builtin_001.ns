@@ -1,0 +1,4 @@
+# 組み込み関数と同名の alias は、組み込み関数より優先される（foo が呼ばれる） #
+func: foo(x) { __putc(x + 65); }
+alias: __puti(foo);
+func: __main() { __puti(1); __putc(10); }

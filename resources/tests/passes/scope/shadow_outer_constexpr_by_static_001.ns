@@ -1,0 +1,13 @@
+# static 変数は、外側の同名の constexpr を隠す #
+constexpr: C(3);
+func: f() {
+  static: C(5);
+  C += 1;
+  return: C;
+}
+func: __main() {
+  __puti(f());
+  __puti(f());
+  __puti(C);
+  __putc(10);
+}

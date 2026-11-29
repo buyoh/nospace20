@@ -1,0 +1,12 @@
+# 関数の本体の変数は、import した同名の alias を隠す（以前は import した alias が優先されていた） #
+namespace: A { let: w(5); alias: v(w); }
+namespace: B {
+  import: A;
+  func: f() { let: v(9); return: v; }
+  func: g() { return: v; }
+}
+func: __main() {
+  __puti(B$f());
+  __puti(B$g());
+  __putc(10);
+}

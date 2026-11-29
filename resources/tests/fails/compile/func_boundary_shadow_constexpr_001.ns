@@ -1,0 +1,4 @@
+# エラーケース: 関数の境界の外の非 static 変数 c が外側の constexpr c を隠す（constexpr には解決されない） #
+constexpr: c(5);
+func: outer() { let: c(1); func: inner() { return: c; } return: inner(); }
+func: __main() { __puti(outer()); }

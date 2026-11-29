@@ -1,4 +1,6 @@
 {
   "type": "compile_error",
-  "contains": ["undefined variable"]
+  "contains": [
+    "declared outside the function"
+  ]
 }

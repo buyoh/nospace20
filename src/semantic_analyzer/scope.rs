@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use crate::{base::CodeParseError, code_parse_error};
 
 use super::exec_context::{ExecContext, ExecUnit};
-use super::types::{Block, IdentifierRef, StructDefinition, ValueType, Variable};
+use super::types::{
+    Block, BuiltinFunctionKind, IdentifierRef, StructDefinition, ValueType, Variable,
+};
 
 /// 関数の解決結果
 ///
@@ -26,19 +28,68 @@ pub(super) enum Identifier {
     Variable(VariableIndex),
 }
 
-/// 変数以外の、値として使える名前の種類（変数名の衝突の検査に使う）
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum NonVariableBinding {
-    Alias,
-    Constexpr,
+/// 値の位置（式・代入の左辺・添字）に書いた名前の解決結果
+pub(super) enum ValueBinding {
+    Variable(ResolvedVariable),
+    /// constexpr の値（式の中では定数に置き換える）
+    Constexpr(i64),
 }
 
-impl NonVariableBinding {
-    /// エラーメッセージに出す種類の名前
-    pub fn kind_name(self) -> &'static str {
+/// 解決した変数
+pub(super) struct ResolvedVariable {
+    pub id_ref: IdentifierRef,
+    pub value_type: ValueType,
+    pub is_final: bool,
+    /// 配列のサイズ（要素数。配列でなければ None）
+    pub array_size: Option<usize>,
+}
+
+/// 呼び出しの位置（`f(...)`）に書いた名前の解決結果
+pub(super) enum CallBinding {
+    Builtin(BuiltinFunctionKind),
+    Function {
+        id_ref: IdentifierRef,
+        arg_count: usize,
+    },
+}
+
+/// 名前の解決のエラー
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum NameError {
+    /// alias の定義が巡回している
+    CircularAlias,
+    /// 参照できない変数（関数の境界の外・static の初期化子の外の非 static 変数）を見つけた。値はエラーメッセージ
+    InaccessibleVariable(String),
+    /// 値の位置の名前が関数に解決された。`alias_target` は alias を経由した場合の参照先の名前
+    FunctionAsValue { alias_target: Option<String> },
+    /// 呼び出しの位置の名前が変数・constexpr に解決された。`alias_target` は `FunctionAsValue` と同じ
+    NotAFunction { alias_target: Option<String> },
+}
+
+impl NameError {
+    /// エラーメッセージを組み立てる。`written_name` はソースに書かれた名前（alias 解決前）
+    pub fn message(&self, written_name: &str) -> String {
+        // alias を経由した場合は、参照先の名前も出す
+        let subject = |alias_target: &Option<String>| match alias_target {
+            Some(target) => format!("'{}' (alias of '{}')", written_name, target),
+            None => format!("'{}'", written_name),
+        };
         match self {
-            NonVariableBinding::Alias => "alias",
-            NonVariableBinding::Constexpr => "constexpr",
+            NameError::CircularAlias => format!(
+                "circular alias reference detected: '{}' is part of a cyclic definition",
+                written_name
+            ),
+            NameError::InaccessibleVariable(message) => message.clone(),
+            NameError::FunctionAsValue { alias_target } => format!(
+                "semantic error: {} is a function and cannot be used as a value",
+                subject(alias_target)
+            ),
+            NameError::NotAFunction { alias_target } => {
+                format!(
+                    "semantic error: {} is not a function",
+                    subject(alias_target)
+                )
+            }
         }
     }
 }
@@ -179,21 +230,60 @@ pub(super) struct ScopeInfo<'a> {
 }
 
 /// 関数境界を考慮した変数探索で見つかった変数
-struct FoundVariable<'s> {
+struct FoundVariable<'a> {
     /// 現在のスコープからの段数
     depth: usize,
     /// 見つけたスコープ内のスロットインデックス
     local_index: usize,
-    var: &'s Variable,
+    var: &'a Variable,
 }
 
 /// 変数探索の結果
-enum VariableLookup<'s> {
-    Found(FoundVariable<'s>),
+enum VariableLookup<'a> {
+    Found(FoundVariable<'a>),
     NotFound,
-    /// 参照できない変数を見つけた（static 変数の初期化子から外の非 static 変数を参照した）。
-    /// 値はエラーメッセージ
+    /// 参照できない変数を見つけた（関数の境界の外の非 static 変数、または static 変数の初期化子から
+    /// 外の非 static 変数を参照した）。値はエラーメッセージ
     Forbidden(String),
+}
+
+/// スコープの 1 段・1 つの候補名で見つかった、alias 以外の宣言
+enum Declaration<'a> {
+    Constexpr(i64),
+    Variable(FoundVariable<'a>),
+    Function(&'a FunctionIndex),
+}
+
+/// スコープの 1 段・1 つの候補名で見つかった宣言
+enum ScopeHit<'a> {
+    /// alias。値は参照先の名前
+    Alias(&'a str),
+    Declaration(Declaration<'a>),
+}
+
+/// alias をたどり終えた名前の探索の結果
+struct NameLookup<'a> {
+    /// alias を解決した後の名前（alias を経由していなければ書いた名前）
+    name: String,
+    /// alias を経由したか
+    via_alias: bool,
+    /// 見つかった宣言（無ければ None）
+    declaration: Option<Declaration<'a>>,
+}
+
+impl NameLookup<'_> {
+    /// alias を経由した場合の参照先の名前（エラーメッセージ用）
+    fn alias_target(&self) -> Option<String> {
+        self.via_alias.then(|| self.name.clone())
+    }
+}
+
+/// 名前の探索を始める位置
+struct LookupOrigin {
+    /// 探索を始めるスコープ（`scope_stack` のインデックス。最内は `len - 1`）
+    scope_index: usize,
+    /// 名前の候補を作る名前空間（絶対。例: `["A"]`）
+    namespace_path: Vec<String>,
 }
 
 /// 名前解決と、解析位置の実行文脈
@@ -262,20 +352,13 @@ impl<'a> ScopeResolver<'a> {
         resolver
     }
 
-    fn current_ns_key(&self) -> String {
-        if self.namespace_prefix.is_empty() {
-            String::new()
-        } else {
-            self.namespace_prefix.join("$")
-        }
-    }
-
-    fn resolve_imported_name(&self, name: &str) -> Option<String> {
+    /// 名前空間 `namespace_path` の中で import した名前の完全修飾名を返す
+    fn resolve_imported_name(&self, namespace_path: &[String], name: &str) -> Option<String> {
         if name.contains('$') {
             return None;
         }
         self.import_table
-            .get(self.current_ns_key().as_str())
+            .get(namespace_path.join("$").as_str())
             .and_then(|m| m.get(name))
             .cloned()
     }
@@ -318,44 +401,294 @@ impl<'a> ScopeResolver<'a> {
         }
     }
 
-    /// 名前空間対応の候補名リストを生成する
+    /// 名前空間 `namespace_path` の中に書いた名前の候補を、探す順に並べる
     ///
-    /// 非修飾名（`$` なし）の場合: ["{prefix}name", "name"]
-    /// 修飾名（`$` あり）の場合: ["{prefix}name", "{parent_prefix}name", ..., "name"]
-    fn ns_candidate_names(&self, name: &str) -> Vec<String> {
-        if self.namespace_prefix.is_empty() {
-            return vec![name.to_string()];
-        }
-        let mut candidates = Vec::new();
+    /// 現在の名前空間 → 外側の名前空間 → 名前空間の外（`["A", "B"]` の中の `x` なら `A$B$x` → `A$x` → `x`）。
+    /// 修飾名（`N$x`）も同じ規則で候補を作る。
+    fn ns_candidate_names(namespace_path: &[String], name: &str) -> Vec<String> {
         // プレフィックスを段階的に減らしながら候補を生成
-        for i in (0..=self.namespace_prefix.len()).rev() {
-            if i == 0 {
-                candidates.push(name.to_string());
-            } else {
-                let prefix = self.namespace_prefix[..i].join("$") + "$";
-                candidates.push(format!("{}{}", prefix, name));
-            }
-        }
-        candidates
+        (0..=namespace_path.len())
+            .rev()
+            .map(|i| {
+                if i == 0 {
+                    name.to_string()
+                } else {
+                    format!("{}${}", namespace_path[..i].join("$"), name)
+                }
+            })
+            .collect()
     }
 
-    /// 変数名を解決し、IdentifierRef と変数の型を返す
+    /// 名前空間の候補（`ns_candidate_names` の順）と、import した完全修飾名（あれば）を、探す順に並べる
+    fn candidate_names_with_import(&self, namespace_path: &[String], name: &str) -> Vec<String> {
+        let mut names = Self::ns_candidate_names(namespace_path, name);
+        if let Some(imported) = self.resolve_imported_name(namespace_path, name) {
+            names.push(imported);
+        }
+        names
+    }
+
+    /// 名前を書いた位置（最内のスコープ・現在の名前空間）
+    fn use_origin(&self) -> LookupOrigin {
+        LookupOrigin {
+            scope_index: self.scope_stack.len().saturating_sub(1),
+            namespace_path: self.namespace_prefix.clone(),
+        }
+    }
+
+    /// `scope_stack` のインデックス `scope_index` の段が、名前を書いた位置から見て関数の境界の外かどうか
     ///
-    /// スコープスタックを逆順に探索し、最も近いスコープの変数を見つける。
-    /// 関数スコープ境界を越えた場合、static 変数のみアクセス可能。
-    /// 名前空間プレフィックスが設定されている場合、プレフィックス付きの名前を優先して探索する。
-    /// 見つからない場合は `Ok(None)`、参照できない変数を見つけた場合はエラーメッセージを返す。
-    pub fn resolve_variable_with_type(
+    /// バグ: 関数スコープの段だけを境界とみなしていたため、関数とその外側の関数の間にあるブロックスコープの
+    /// 非 static 変数を、内側の関数から参照できてしまっていた。
+    /// 解決策: 最も内側の関数スコープより外側の段は、スコープ種別によらず境界の外とする。
+    fn is_outside_function_boundary(&self, scope_index: usize) -> bool {
+        self.scope_stack
+            .iter()
+            .rposition(|scope_info| scope_info.is_function_scope)
+            .is_some_and(|innermost_function_index| scope_index < innermost_function_index)
+    }
+
+    /// 1 つのスコープ（`scope_stack[scope_index]`）に、名前 `name`（完全一致）の参照できる変数があるかを調べる
+    fn check_variable_in_scope(&self, scope_index: usize, name: &str) -> VariableLookup<'a> {
+        let scope_info = &self.scope_stack[scope_index];
+        let (Some(&local_index), Some(&var_idx)) = (
+            scope_info.var_indices.get(name),
+            scope_info.var_name_to_var_index.get(name),
+        ) else {
+            return VariableLookup::NotFound;
+        };
+        let var = &scope_info.variables[var_idx];
+        let crossed_function_boundary = self.is_outside_function_boundary(scope_index);
+
+        // バグ: static 変数の初期化子は __main の前に実行されるのに、初期化子の外のローカル変数
+        // （引数・関数やブロックの非 static 変数）を参照でき、未定義の値を読んでいた。
+        // 解決策: 初期化子の外（スタック上の位置が unit_base より下）の非 static 変数を見つけたらエラーにする。
+        // 同じ関数の中の同名の変数を飛ばして外側の変数へ黙って解決しないよう、探索を打ち切る。
+        // 最も内側の関数の境界より外の非 static 変数は、下の関数の境界のエラーで報告する
+        // （初期化子の内側の関数から外を見た場合に、関数の境界のメッセージを出すため）。
+        if self.exec.unit == ExecUnit::StaticInitializer
+            && scope_index < self.exec.unit_base
+            && !var.is_static
+            && !crossed_function_boundary
+        {
+            return VariableLookup::Forbidden(format!(
+                "semantic error: initializer of a static variable cannot reference non-static variable '{}'",
+                name
+            ));
+        }
+
+        // バグ: 関数の境界の外の非 static 変数を読み飛ばして探索を続けていたため、外側の関数・ブロックの変数を
+        // 意図して書いた名前が、さらに外側の同名の static 変数・グローバル変数へ黙って解決されていた
+        // （`let: x(0); func: outer() { let: x(1); func: inner() { return: x; } }` の `x` が 0）。
+        // 解決策: 名前の解決の「内側から探し、最初に見つかった宣言を指す」原則に揃え、static の初期化子と同じく
+        // エラーで探索を打ち切る。
+        // static 変数（ルートの変数・関数やブロックの static）はグローバル領域にあるので、境界の外からも参照できる
+        // （以前はブロックの static の所有者を決められず、内側の関数からの参照をエラーにしていた）
+        if crossed_function_boundary && !var.is_static {
+            return VariableLookup::Forbidden(format!(
+                "semantic error: cannot reference non-static variable '{}' declared outside the function",
+                name
+            ));
+        }
+
+        VariableLookup::Found(FoundVariable {
+            depth: self.scope_stack.len() - 1 - scope_index,
+            local_index,
+            var,
+        })
+    }
+
+    /// 1 つのスコープ（`scope_stack[scope_index]`）で、名前 `name`（完全一致）の宣言を種類によらず引く
+    ///
+    /// 同じスコープの中では、同じ登録名の alias・constexpr・変数・関数は 1 つまで（重複は宣言の時点でエラー）
+    /// なので、引く種類の順序は結果に影響しない。
+    fn lookup_in_scope(
         &self,
+        scope_index: usize,
         name: &str,
-    ) -> Result<Option<(IdentifierRef, ValueType)>, String> {
-        match self.lookup_variable(name) {
-            VariableLookup::Found(found) => Ok(Some((
-                self.make_variable_ref(&found),
-                found.var.value_type.clone(),
+    ) -> Result<Option<ScopeHit<'a>>, NameError> {
+        let scope_info = &self.scope_stack[scope_index];
+        if let Some(target) = scope_info.alias_map.get(name) {
+            return Ok(Some(ScopeHit::Alias(target.as_str())));
+        }
+        if let Some(&value) = scope_info.constexpr_table.get(name) {
+            return Ok(Some(ScopeHit::Declaration(Declaration::Constexpr(value))));
+        }
+        match self.check_variable_in_scope(scope_index, name) {
+            VariableLookup::Found(found) => {
+                return Ok(Some(ScopeHit::Declaration(Declaration::Variable(found))))
+            }
+            VariableLookup::Forbidden(message) => {
+                return Err(NameError::InaccessibleVariable(message))
+            }
+            VariableLookup::NotFound => {}
+        }
+        if let Some(Identifier::Function(function)) = scope_info.func_map.get(name) {
+            return Ok(Some(ScopeHit::Declaration(Declaration::Function(function))));
+        }
+        Ok(None)
+    }
+
+    /// `origin` からスコープを外側へ順に見て、最初に見つかった宣言と、その登録名を返す
+    ///
+    /// スコープを内側から順に見て、各スコープで名前の候補（現在の名前空間 → 外側の名前空間 → 名前空間の外 →
+    /// import）を順に試す。
+    ///
+    /// バグ: 以前は名前の候補（`N$s` → `s`）ごとにスコープスタック全体を探していたため、外側のスコープにある
+    /// 名前空間の識別子 `N$s` が、内側のスコープのローカルな `s` より先に見つかっていた。
+    /// 解決策: スコープを内側から順に見て、各スコープの中で候補を試す（内側のスコープが常に優先される）。
+    fn find_first_hit(
+        &self,
+        origin: &LookupOrigin,
+        name: &str,
+    ) -> Result<Option<(String, ScopeHit<'a>)>, NameError> {
+        if self.scope_stack.is_empty() {
+            return Ok(None);
+        }
+        let candidates = self.candidate_names_with_import(&origin.namespace_path, name);
+        for scope_index in (0..=origin.scope_index).rev() {
+            for candidate in &candidates {
+                if let Some(hit) = self.lookup_in_scope(scope_index, candidate)? {
+                    return Ok(Some((candidate.clone(), hit)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// 名前を、種類（alias・constexpr・変数・関数）によらずスコープ優先で探し、alias をたどり終えた結果を返す
+    ///
+    /// バグ: 名前の解決を種類ごと（alias → constexpr → 変数）に全スコープで行っていたため、外側の constexpr・alias が
+    /// 内側の変数より先に見つかっていた（`constexpr: c(5); func: f() { let: c(9); return: c; }` の `c` が 5）。
+    /// 変数の宣言をエラーにして防いでいた（`variable '...' conflicts with constexpr '...'`）。
+    /// また、alias のチェーンの 2 段目以降を名前空間の候補なしで引いていたため、名前空間の中の alias のチェーン
+    /// （`namespace: N { let: x(3); alias: b(x); alias: a(b); }` の `a`）が `undefined variable` になり、
+    /// import した名前が alias のときはスコープを探す前に名前を置き換えていたため、内側のローカル変数より
+    /// import した alias が優先されていた。
+    /// 解決策: スコープを内側から順に、各スコープで種類によらず探す。alias が見つかったら、参照先の名前で
+    /// 同じ探索（名前空間の候補・import を含む）をやり直す。
+    fn lookup_name(&self, name: &str) -> Result<NameLookup<'a>, NameError> {
+        use std::collections::BTreeSet;
+        // たどった alias の登録名（巡回の検出用）
+        let mut visited: BTreeSet<String> = BTreeSet::new();
+        let mut current = name.to_string();
+        loop {
+            // 探索を始める位置。alias の参照先も、名前を書いた位置から探す
+            let origin = self.use_origin();
+            match self.find_first_hit(&origin, &current)? {
+                Some((alias_name, ScopeHit::Alias(target))) => {
+                    if !visited.insert(alias_name) {
+                        return Err(NameError::CircularAlias);
+                    }
+                    current = target.to_string();
+                }
+                Some((_, ScopeHit::Declaration(declaration))) => {
+                    return Ok(NameLookup {
+                        name: current,
+                        via_alias: !visited.is_empty(),
+                        declaration: Some(declaration),
+                    })
+                }
+                None => {
+                    return Ok(NameLookup {
+                        name: current,
+                        via_alias: !visited.is_empty(),
+                        declaration: None,
+                    })
+                }
+            }
+        }
+    }
+
+    /// 値の位置（式・代入の左辺・添字）の名前を解決する。見つからなければ `Ok(None)`
+    ///
+    /// 組み込み関数は値として見ない（同名の宣言が無ければ見つからない）。
+    /// 巡回 alias・参照できない変数・関数（値として使えない）は `Err`。
+    pub fn resolve_value(&self, name: &str) -> Result<Option<ValueBinding>, NameError> {
+        let lookup = self.lookup_name(name)?;
+        match &lookup.declaration {
+            None => Ok(None),
+            Some(Declaration::Constexpr(value)) => Ok(Some(ValueBinding::Constexpr(*value))),
+            Some(Declaration::Variable(found)) => Ok(Some(ValueBinding::Variable(
+                self.make_resolved_variable(found),
             ))),
-            VariableLookup::NotFound => Ok(None),
-            VariableLookup::Forbidden(message) => Err(message),
+            Some(Declaration::Function(_)) => Err(NameError::FunctionAsValue {
+                alias_target: lookup.alias_target(),
+            }),
+        }
+    }
+
+    /// 呼び出しの位置（`f(...)`）の名前を解決する。見つからなければ `Ok(None)`
+    ///
+    /// 組み込み関数は、alias の解決の後・利用者の宣言より先に判定する（利用者の宣言に隠されない。
+    /// 組み込み関数と同名の alias は alias が優先される）。
+    /// 巡回 alias・参照できない変数・変数や constexpr（呼び出せない）は `Err`。
+    pub fn resolve_call(&self, name: &str) -> Result<Option<CallBinding>, NameError> {
+        let lookup = self.lookup_name(name)?;
+        if let Some(kind) = BuiltinFunctionKind::convert_name_to_builtin(&lookup.name) {
+            return Ok(Some(CallBinding::Builtin(kind)));
+        }
+        match &lookup.declaration {
+            None => Ok(None),
+            // 全関数はルートスコープにフラット化されているため、常に is_global=true、scope_depth=0 を返す。
+            // local_index はグローバル関数リストのインデックス
+            Some(Declaration::Function(function)) => Ok(Some(CallBinding::Function {
+                id_ref: IdentifierRef {
+                    scope_depth: 0,
+                    local_index: function.0,
+                    is_global: true,
+                },
+                arg_count: function.1,
+            })),
+            Some(Declaration::Constexpr(_)) | Some(Declaration::Variable(_)) => {
+                Err(NameError::NotAFunction {
+                    alias_target: lookup.alias_target(),
+                })
+            }
+        }
+    }
+
+    /// 宣言した変数（`let: name`）自身を解決する。`Err` はエラーメッセージ
+    ///
+    /// 宣言と同じ規則で名前を引くが、alias はたどらない（宣言した変数は alias の参照先ではない）。
+    /// 同じスコープの同名の alias・constexpr・関数は重複の検査（`name_conflict`）が先に報告するので、
+    /// 通常は宣言した変数自身が見つかる。
+    ///
+    /// NOTE: 関数の本体の中の名前空間では、constexpr・alias の登録名（スコープからの相対。`A$c`）と候補の名前
+    /// （絶対のプレフィックスから作る）がずれるため、宣言した変数より先に別の宣言が見つかることがある
+    /// （`namespace: A { func: f() { namespace: A { constexpr: c(1); } let: c(2); } }` の `c`）。
+    /// 登録名が違うので重複の検査では捕まらない。変数を名前で参照できないので、ここでエラーにする。
+    /// 登録名が揃えば解消する既知の問題（docs-ai の namespace-scope-relative-names）。
+    pub fn resolve_declared_variable(&self, name: &str) -> Result<ResolvedVariable, String> {
+        let conflict = |kind: &str| {
+            format!(
+                "semantic error: variable '{}' conflicts with {} '{}'",
+                name, kind, name
+            )
+        };
+        match self.find_first_hit(&self.use_origin(), name) {
+            Ok(Some((_, ScopeHit::Declaration(Declaration::Variable(found))))) => {
+                Ok(self.make_resolved_variable(&found))
+            }
+            Ok(Some((_, ScopeHit::Alias(_)))) => Err(conflict("alias")),
+            Ok(Some((_, ScopeHit::Declaration(Declaration::Constexpr(_))))) => {
+                Err(conflict("constexpr"))
+            }
+            Ok(Some((_, ScopeHit::Declaration(Declaration::Function(_))))) => {
+                Err(conflict("function"))
+            }
+            Ok(None) => Err(format!("undefined variable: {}", name)),
+            Err(error) => Err(error.message(name)),
+        }
+    }
+
+    /// 探索結果から、変数の解決結果を組み立てる
+    fn make_resolved_variable(&self, found: &FoundVariable) -> ResolvedVariable {
+        ResolvedVariable {
+            id_ref: self.make_variable_ref(found),
+            value_type: found.var.value_type.clone(),
+            is_final: found.var.is_final,
+            array_size: found.var.array_size,
         }
     }
 
@@ -386,141 +719,6 @@ impl<'a> ScopeResolver<'a> {
         }
     }
 
-    /// 名前空間の候補（`ns_candidate_names` の順）と、import した完全修飾名（あれば）を、探す順に並べる
-    fn candidate_names_with_import(&self, name: &str) -> Vec<String> {
-        let mut names = self.ns_candidate_names(name);
-        if let Some(imported) = self.resolve_imported_name(name) {
-            names.push(imported);
-        }
-        names
-    }
-
-    /// スコープを内側から順に見て、各スコープで `names` を順に試し、最初に見つかった結果を返す
-    ///
-    /// バグ: 以前は名前の候補（`N$s` → `s`）ごとにスコープスタック全体を探していたため、外側のスコープにある
-    /// 名前空間の識別子 `N$s` が、内側のスコープのローカルな `s` より先に見つかっていた。
-    /// 解決策: スコープを内側から順に見て、各スコープの中で候補を試す（内側のスコープが常に優先される。
-    /// 同じスコープの中の候補の優先順位は今までと同じ）。
-    fn find_in_scopes<T>(
-        &self,
-        names: &[String],
-        mut lookup: impl FnMut(&ScopeInfo<'a>, &str) -> Option<T>,
-    ) -> Option<T> {
-        self.scope_stack.iter().rev().find_map(|scope_info| {
-            names
-                .iter()
-                .find_map(|candidate| lookup(scope_info, candidate.as_str()))
-        })
-    }
-
-    /// 名前空間の候補と import を含めて、関数境界を考慮して変数を探す
-    ///
-    /// スコープを内側から順に見て、各スコープで候補 → import の順に試す（`find_in_scopes` と同じ順）。
-    /// 最も内側の関数スコープより外側にある非 static 変数は読み飛ばす。
-    /// 最初に見つかった（または参照できないと判明した）結果を返す。
-    fn lookup_variable(&self, name: &str) -> VariableLookup<'_> {
-        let names = self.candidate_names_with_import(name);
-        // 最初に見つけた関数スコープ（自分の関数）の段数
-        let mut first_function_scope_depth: Option<usize> = None;
-
-        for (depth, scope_info) in self.scope_stack.iter().rev().enumerate() {
-            // 最初の関数スコープを記録
-            if scope_info.is_function_scope && first_function_scope_depth.is_none() {
-                first_function_scope_depth = Some(depth);
-            }
-            // バグ: 関数スコープの段だけを境界とみなしていたため、関数とその外側の関数の間にあるブロックスコープの
-            // 非 static 変数を、内側の関数から参照できてしまっていた。
-            // 解決策: 最も内側の関数スコープより外側の段は、スコープ種別によらず境界の外とする。
-            let crossed_function_boundary =
-                first_function_scope_depth.is_some_and(|first_func_depth| depth > first_func_depth);
-
-            for candidate in &names {
-                match self.check_variable_in_scope(
-                    depth,
-                    scope_info,
-                    candidate,
-                    crossed_function_boundary,
-                ) {
-                    VariableLookup::NotFound => {}
-                    result => return result,
-                }
-            }
-        }
-        VariableLookup::NotFound
-    }
-
-    /// 1 つのスコープに、名前 `name`（完全一致）の参照できる変数があるかを調べる
-    fn check_variable_in_scope<'s>(
-        &self,
-        depth: usize,
-        scope_info: &'s ScopeInfo<'a>,
-        name: &str,
-        crossed_function_boundary: bool,
-    ) -> VariableLookup<'s> {
-        let (Some(&local_index), Some(&var_idx)) = (
-            scope_info.var_indices.get(name),
-            scope_info.var_name_to_var_index.get(name),
-        ) else {
-            return VariableLookup::NotFound;
-        };
-        let var = &scope_info.variables[var_idx];
-
-        // バグ: static 変数の初期化子は __main の前に実行されるのに、初期化子の外のローカル変数
-        // （引数・関数やブロックの非 static 変数）を参照でき、未定義の値を読んでいた。
-        // 解決策: 初期化子の外（スタック上の位置が unit_base より下）の非 static 変数を見つけたらエラーにする。
-        // 同じ関数の中の同名の変数を飛ばして外側の変数へ黙って解決しないよう、探索を打ち切る。
-        // ただし最も内側の関数の境界より外の非 static 変数は、`let:` の初期化と同じく元々見えない
-        // （下の読み飛ばしで外側を探す）ので、エラーにしない。
-        let position = self.scope_stack.len() - 1 - depth;
-        if self.exec.unit == ExecUnit::StaticInitializer
-            && position < self.exec.unit_base
-            && !var.is_static
-            && !crossed_function_boundary
-        {
-            return VariableLookup::Forbidden(format!(
-                "semantic error: initializer of a static variable cannot reference non-static variable '{}'",
-                name
-            ));
-        }
-
-        // 関数境界の外の非 static 変数は読み飛ばして探索を続ける。
-        // static 変数（ルートの変数・関数やブロックの static）はグローバル領域にあるので、境界の外からも参照できる
-        // （以前はブロックの static の所有者を決められず、内側の関数からの参照をエラーにしていた）
-        if crossed_function_boundary && !var.is_static {
-            return VariableLookup::NotFound;
-        }
-
-        VariableLookup::Found(FoundVariable {
-            depth,
-            local_index,
-            var,
-        })
-    }
-
-    /// 変数が final かどうかを返す
-    ///
-    /// `resolve_variable_with_type` と同じ規則で変数を探し、その is_final フラグを返す。
-    /// 変数が見つからない（参照できない）場合は false を返す。
-    pub fn is_final_variable(&self, name: &str) -> bool {
-        match self.lookup_variable(name) {
-            VariableLookup::Found(found) => found.var.is_final,
-            VariableLookup::NotFound | VariableLookup::Forbidden(_) => false,
-        }
-    }
-
-    /// 変数の配列サイズを取得
-    ///
-    /// `resolve_variable_with_type` と同じ規則で変数を探す。
-    /// None の場合、変数が見つからない（参照できない）
-    /// Some(None) の場合、通常変数（配列ではない）
-    /// Some(Some(n)) の場合、サイズ n の配列
-    pub fn get_array_size(&self, name: &str) -> Option<Option<usize>> {
-        match self.lookup_variable(name) {
-            VariableLookup::Found(found) => Some(found.var.array_size),
-            VariableLookup::NotFound | VariableLookup::Forbidden(_) => None,
-        }
-    }
-
     pub fn resolve_struct_index(&self, name: &str) -> Option<usize> {
         for scope_info in self.scope_stack.iter().rev() {
             if let Some(idx) = scope_info.struct_name_to_index.get(name) {
@@ -535,130 +733,6 @@ impl<'a> ScopeResolver<'a> {
             .iter()
             .rev()
             .find_map(|scope_info| scope_info.struct_definitions.get(index))
-    }
-
-    /// 関数名を解決し、IdentifierRef を返す
-    ///
-    /// ネスト関数の可視性チェック
-    /// 全関数はグローバルに格納されるため、常に is_global=true を返す
-    ///
-    /// 名前空間プレフィックスを考慮した名前でも探索する。
-    /// スコープスタックを逆順に探索し、最も近いスコープの関数を見つける。
-    /// 見つからない場合は None を返す。
-    ///
-    /// local_index はグローバル関数リストのインデックスを指す。
-    pub fn resolve_function(&self, name: &str) -> Option<IdentifierRef> {
-        let names = self.candidate_names_with_import(name);
-        self.find_in_scopes(&names, |scope_info, candidate| {
-            match scope_info.func_map.get(candidate) {
-                // 全関数はルートスコープにフラット化されているため、
-                // 常に is_global=true、scope_depth=0 を返す
-                // local_index はグローバルインデックス
-                Some(Identifier::Function(info)) => Some(IdentifierRef {
-                    scope_depth: 0,
-                    local_index: info.0,
-                    is_global: true,
-                }),
-                _ => None,
-            }
-        })
-    }
-
-    /// 関数の期待される引数数を取得する（名前空間対応。探索順は `resolve_function` と同じ）
-    pub fn get_function_arg_count(&self, name: &str) -> Option<usize> {
-        let names = self.candidate_names_with_import(name);
-        self.find_in_scopes(&names, |scope_info, candidate| {
-            match scope_info.func_map.get(candidate) {
-                Some(Identifier::Function(info)) => Some(info.1),
-                _ => None,
-            }
-        })
-    }
-
-    /// constexpr 定数名を解決し、定数値を返す
-    ///
-    /// 名前空間プレフィックスを考慮した名前でも探索する。
-    /// スコープスタックを内側から外側へ探索し、最も近いスコープの constexpr 値を返す。
-    /// 見つからない場合は None を返す。
-    pub fn resolve_constexpr(&self, name: &str) -> Option<i64> {
-        let names = self.candidate_names_with_import(name);
-        self.find_in_scopes(&names, |scope_info, candidate| {
-            scope_info.constexpr_table.get(candidate).copied()
-        })
-    }
-
-    /// 名前を式に書いたとき、変数より先に alias・constexpr に解決されるならその種類を返す
-    ///
-    /// 探索の順は `Expression::Variable` の変換（alias → constexpr）と同じ。変数名の衝突の検査に使う。
-    /// 巡回 alias はエラーを返す。
-    pub fn find_non_variable_binding(
-        &self,
-        name: &str,
-    ) -> Result<Option<NonVariableBinding>, String> {
-        if self.resolve_alias_chain(name)? != name {
-            return Ok(Some(NonVariableBinding::Alias));
-        }
-        if self.resolve_constexpr(name).is_some() {
-            return Ok(Some(NonVariableBinding::Constexpr));
-        }
-        Ok(None)
-    }
-
-    /// エイリアス名をチェーン解決して最終的な識別子名を返す
-    ///
-    /// 名前空間プレフィックスを考慮した名前でも探索する。
-    /// スコープスタックを内側から外側へ探索し、エイリアスチェーンを解決する。
-    /// 巡回参照が検出された場合はエラーを返す。
-    /// エイリアスが定義されていない場合は、元の名前をそのまま返す。
-    pub fn resolve_alias_chain(&self, name: &str) -> Result<String, String> {
-        use std::collections::BTreeSet;
-        let mut visited: BTreeSet<String> = BTreeSet::new();
-        // 最初の解決候補を名前空間対応で取得
-        let candidates = self.ns_candidate_names(name);
-        let mut current = self
-            .find_in_scopes(&candidates, |scope_info, candidate| {
-                scope_info
-                    .alias_map
-                    .contains_key(candidate)
-                    .then(|| candidate.to_string())
-            })
-            .unwrap_or_else(|| name.to_string());
-        // バグ: エイリアスが無いときに、名前を import した完全修飾名に置き換えて返していたため、
-        // 呼び出し元の探索で同名のローカル変数が見つからず、import した変数に解決されていた。
-        // 解決策: import した名前がエイリアスのときだけ置き換えて、そのチェーンをたどる。それ以外は元の名前を返し、
-        // import は呼び出し元の探索（スコープごとに候補 → import の順）に任せる。
-        if current == name {
-            if let Some(imported) = self.resolve_imported_name(name) {
-                let imported_is_alias = self
-                    .scope_stack
-                    .iter()
-                    .any(|scope_info| scope_info.alias_map.contains_key(&imported));
-                if imported_is_alias {
-                    current = imported;
-                }
-            }
-        }
-        loop {
-            if visited.contains(&current) {
-                return Err(format!(
-                    "circular alias reference detected: '{}' is part of a cyclic definition",
-                    name
-                ));
-            }
-            visited.insert(current.clone());
-            // スコープスタックを内側から探索
-            let mut found = None;
-            for scope_info in self.scope_stack.iter().rev() {
-                if let Some(target) = scope_info.alias_map.get(&current) {
-                    found = Some(target.clone());
-                    break;
-                }
-            }
-            match found {
-                Some(next) => current = next,
-                None => return Ok(current),
-            }
-        }
     }
 }
 

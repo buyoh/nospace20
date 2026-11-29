@@ -47,13 +47,13 @@ pub(super) fn convert_to_exec_statements(
         let loc = &located_stat.location;
         match stat {
             Statement::VariableDeclaration(name, init, is_static_explicit, _, _, type_annot) => {
-                // バグ: 名前の解決は alias・constexpr を変数より先に探すため、alias・constexpr と同名の変数を
-                // 宣言しても名前で参照できなかった（`constexpr: C(3); { let: C(5); C }` が 3）。
-                // repeat のカウンタは脱糖された `let:` で隠れた変数を宣言し、条件・`+= 1` は alias の指す先を
-                // 読み書きしていた。解決策: 宣言の時点で、名前が alias・constexpr に解決されるならエラーにする
-                check_variable_name_conflict(resolver, name, loc.start)?;
-                let (var_ref, var_type) =
-                    super::expression::resolve_variable_or_error(resolver, name, name, loc.start)?;
+                // 宣言した変数自身を解決する。外側のスコープの同名の alias・constexpr・関数は、この変数が隠す
+                // （以前は alias・constexpr を変数より先に全スコープで探していたため、同名の変数の宣言をエラーに
+                // していた）。同じスコープの同名の宣言は、重複の検査（name_conflict）が先に報告する
+                let declared = resolver
+                    .resolve_declared_variable(name)
+                    .map_err(|message| vec![code_parse_error!(loc.start, message)])?;
+                let (var_ref, var_type) = (declared.id_ref, declared.value_type);
                 // static 変数の初期化子は __main の前に実行されるので、新しい実行単位として変換する
                 // （初期化子の外の非 static 変数・return・外のループへの break / continue を禁止する）。
                 // 左辺（static 変数自身）は元のリゾルバで変換する
@@ -589,31 +589,6 @@ pub(super) fn convert_to_exec_statements(
     }
 
     Ok(exec_statements)
-}
-
-/// 変数（関数の引数を含む）の名前が、宣言する位置で alias・constexpr に解決されないか検査する
-///
-/// 解決される場合、その変数は名前で参照できないのでエラーにする。
-pub(super) fn check_variable_name_conflict(
-    resolver: &ScopeResolver,
-    name: &str,
-    location_start: usize,
-) -> Result<(), Vec<CodeParseError>> {
-    let binding = resolver
-        .find_non_variable_binding(name)
-        .map_err(|e| vec![code_parse_error!(location_start, e)])?;
-    match binding {
-        None => Ok(()),
-        Some(kind) => Err(vec![code_parse_error!(
-            location_start,
-            format!(
-                "semantic error: variable '{}' conflicts with {} '{}'",
-                name,
-                kind.kind_name(),
-                name
-            )
-        )]),
-    }
 }
 
 /// `return` を書ける位置かを確かめ、戻り先の関数のグローバルインデックスを返す

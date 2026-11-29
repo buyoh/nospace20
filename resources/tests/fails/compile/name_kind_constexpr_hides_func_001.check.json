@@ -1,0 +1,6 @@
+{
+  "type": "compile_error",
+  "contains": [
+    "is not a function"
+  ]
+}

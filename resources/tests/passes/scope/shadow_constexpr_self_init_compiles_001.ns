@@ -1,0 +1,8 @@
+# 外側の constexpr と同名の変数は、自分の初期化子・宣言より前でもその変数を指す（値は未定義なので呼び出さない） #
+constexpr: c(5);
+func: self_init() { let: c(c + 1); return: c; }
+func: use_before_decl() { let: r(c); let: c(9); return: r; }
+func: __main() {
+  __puti(c);
+  __putc(10);
+}

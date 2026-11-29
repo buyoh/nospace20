@@ -1,0 +1,5 @@
+# エラーケース: 入れ子の関数の x は、外側の関数の x（関数の境界の外の非 static 変数）を見つけるので参照できない #
+# 同名のグローバル変数 x には解決されない #
+let: x(0);
+func: outer() { let: x(1); func: inner() { return: x; } return: inner(); }
+func: __main() { __puti(outer()); }

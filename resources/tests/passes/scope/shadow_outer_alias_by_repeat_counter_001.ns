@@ -1,0 +1,11 @@
+# repeat のカウンタは repeat のスコープの変数で、外側の同名の alias を隠す（alias の指す x は変わらない） #
+func: __main() {
+  let: x(10);
+  alias: i(x);
+  repeat: i(0), 3, {
+    __puti(i);
+  };
+  __putc(32);
+  __puti(x);
+  __putc(10);
+}

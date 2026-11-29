@@ -1,0 +1,12 @@
+# 名前空間の中では、名前空間の変数 N$s が、名前空間の外の同名の constexpr s より先に見つかる #
+constexpr: s(1);
+namespace: N {
+  let: s(9);
+  func: get() { return: s; }
+}
+func: __main() {
+  __puti(N$s);
+  __puti(N$get());
+  __puti(s);
+  __putc(10);
+}

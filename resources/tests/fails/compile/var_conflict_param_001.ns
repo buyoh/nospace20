@@ -1,8 +1,0 @@
-# constexpr と同名の関数の引数 #
-constexpr: N(3);
-func: f(N) {
-  return: N;
-}
-func: __main() {
-  f(1);
-}

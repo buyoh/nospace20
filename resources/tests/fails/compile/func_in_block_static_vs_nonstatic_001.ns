@@ -1,0 +1,18 @@
+# エラーケース: 関数スコープの static x と同名のブロックの非 static x があるとき、 #
+# ブロック内の関数の x は、内側のブロックの非 static x（関数の境界の外）を先に見つけるので参照できない #
+# （以前は読み飛ばして、関数スコープの static x を指していた） #
+func: f() {
+  static: x(1);
+  {
+    let: x(2);
+    func: g() {
+      return: x;
+    }
+    return: g();
+  };
+}
+
+func: __main() {
+  __puti(f());
+  __putc('\n');
+}

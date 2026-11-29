@@ -1,0 +1,5 @@
+# エラーケース: static の初期化子の中の関数は、初期化子のブロックの変数 t（関数の境界の外の非 static 変数）を参照できない #
+# （以前は読み飛ばして、同名のルートの static t を読んでいた） #
+static: t(42);
+func: f() { static: x({ let: t(1); func: g() { return: t; } g() + t; }); return: x; }
+func: __main() { __puti(f()); __putc(10); }

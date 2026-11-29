@@ -1,0 +1,2 @@
+# エラーケース: 同じスコープの関数と alias が同名 #
+func: __main() { func: f() { return: 1; } let: x; alias: f(x); }

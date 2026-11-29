@@ -1,0 +1,2 @@
+# エラーケース: 同じスコープの関数と constexpr が同名 #
+func: __main() { func: f() {} constexpr: f(1); }

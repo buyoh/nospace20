@@ -1,0 +1,7 @@
+# 名前空間の中の alias のチェーン（以前は 2 段目以降を名前空間の候補なしで引き、undefined variable だった） #
+func: __main() {
+  namespace: N { let: x(3); alias: b(x); alias: a(b); __puti(a); }
+  __puti(M$get());
+  __putc(10);
+}
+namespace: M { let: y(4); alias: q(y); alias: p(q); func: get() { return: p; } }

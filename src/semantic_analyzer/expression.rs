@@ -12,11 +12,8 @@ use crate::{
 use super::{
     analysis_tables::AnalysisTables,
     place::{check_assignable_target, check_not_final_target, is_place},
-    scope::ScopeResolver,
-    types::{
-        Block, BuiltinFunctionKind, ConditionMode, ExecExpression, IdentifierRef,
-        LocatedExecExpression, ValueType,
-    },
+    scope::{CallBinding, ScopeResolver, ValueBinding},
+    types::{Block, ConditionMode, ExecExpression, LocatedExecExpression, ValueType},
     with_default_location,
 };
 
@@ -43,35 +40,23 @@ pub(super) fn require_int_type(
     }
 }
 
-/// 変数を解決し、参照と型を返す
+/// 値の位置に書いた名前を解決する
 ///
-/// 見つからない場合は `undefined variable`、参照できない変数（ブロックの static を内側の関数から参照した）
-/// の場合はそのエラーを返す。`display_name` はエラーメッセージに出す名前（ソースに書かれた名前）。
-pub(super) fn resolve_variable_or_error(
+/// 見つからない場合は `undefined variable`、参照できない変数・値として使えない名前（関数）・巡回 alias の場合は
+/// そのエラーを返す。エラーメッセージには、ソースに書かれた名前（alias 解決前）を出す。
+pub(super) fn resolve_value_or_error(
     resolver: &ScopeResolver,
     name: &str,
-    display_name: &str,
     location_start: usize,
-) -> Result<(IdentifierRef, ValueType), Vec<CodeParseError>> {
-    match resolver.resolve_variable_with_type(name) {
-        Ok(Some(resolved)) => Ok(resolved),
+) -> Result<ValueBinding, Vec<CodeParseError>> {
+    match resolver.resolve_value(name) {
+        Ok(Some(binding)) => Ok(binding),
         Ok(None) => Err(vec![code_parse_error!(
             location_start,
-            format!("undefined variable: {}", display_name)
+            format!("undefined variable: {}", name)
         )]),
-        Err(message) => Err(vec![code_parse_error!(location_start, message)]),
+        Err(error) => Err(vec![code_parse_error!(location_start, error.message(name))]),
     }
-}
-
-/// alias をチェーン解決した名前を返す（巡回 alias はエラー）
-pub(super) fn resolve_alias_or_error(
-    resolver: &ScopeResolver,
-    name: &str,
-    location_start: usize,
-) -> Result<String, Vec<CodeParseError>> {
-    resolver
-        .resolve_alias_chain(name)
-        .map_err(|e| vec![code_parse_error!(location_start, e)])
 }
 
 /// LocatedExecExpression を構築するヘルパー
@@ -430,7 +415,6 @@ pub(super) fn convert_to_exec_expression_with_resolver(
             ))
         }
         Expression::Function(f, a) => {
-            // 組み込み関数とユーザー定義関数を区別
             let mut args = Vec::new();
             for e in a {
                 let exec_arg =
@@ -440,110 +424,88 @@ pub(super) fn convert_to_exec_expression_with_resolver(
                 args.push(exec_arg);
             }
 
-            // まず alias を解決（組み込み関数へのエイリアスもサポートするため）
-            let resolved_f = parent_resolver
-                .resolve_alias_chain(f)
-                .map_err(|e| vec![code_parse_error!(loc.start, e)])?;
-
-            // 組み込み関数のリスト（__ で始まる）
-            // alias 解決後の名前で BuiltinFunctionKind に変換
-            let builtin_kind = BuiltinFunctionKind::convert_name_to_builtin(&resolved_f);
-
-            if let Some(kind) = builtin_kind {
-                // 組み込み関数の引数数チェック
-                let expected = kind.args_count();
-                if args.len() != expected {
-                    return Err(vec![code_parse_error!(
+            // 名前を解決する。組み込み関数は alias の解決の後・利用者の宣言より先に判定される
+            // （組み込み関数へのエイリアスをサポートし、組み込み関数は利用者の宣言に隠されない）
+            let binding = parent_resolver
+                .resolve_call(f)
+                .map_err(|error| vec![code_parse_error!(loc.start, error.message(f))])?
+                .ok_or_else(|| {
+                    vec![code_parse_error!(
                         loc.start,
-                        format!(
-                            "builtin function '{}' expects {} argument(s), but {} were provided",
-                            f,
-                            expected,
-                            args.len()
-                        )
-                    )]);
-                }
-                // 組み込み関数
-                Ok(make_located_exec(
-                    ExecExpression::BuiltinFunction(kind, args),
-                    loc,
-                ))
-            } else {
-                let func_ref = parent_resolver
-                    .resolve_function(&resolved_f)
-                    .ok_or_else(|| {
-                        vec![code_parse_error!(
+                        format!("undefined function: {}", f)
+                    )]
+                })?;
+
+            match binding {
+                CallBinding::Builtin(kind) => {
+                    // 組み込み関数の引数数チェック
+                    let expected = kind.args_count();
+                    if args.len() != expected {
+                        return Err(vec![code_parse_error!(
                             loc.start,
-                            format!("undefined function: {}", f)
-                        )]
-                    })?;
-
-                // 引数数チェック
-                let expected_count = parent_resolver
-                    .get_function_arg_count(&resolved_f)
-                    .expect("function should be resolvable");
-                if args.len() != expected_count {
-                    return Err(vec![code_parse_error!(
-                        loc.start,
-                        format!(
-                            "function '{}' expects {} argument(s), but {} were provided",
-                            f,
-                            expected_count,
-                            args.len()
-                        )
-                    )]);
+                            format!(
+                                "builtin function '{}' expects {} argument(s), but {} were provided",
+                                f,
+                                expected,
+                                args.len()
+                            )
+                        )]);
+                    }
+                    Ok(make_located_exec(
+                        ExecExpression::BuiltinFunction(kind, args),
+                        loc,
+                    ))
                 }
-
-                Ok(make_located_exec(
-                    ExecExpression::UserFunction(func_ref, args),
-                    loc,
-                ))
+                CallBinding::Function { id_ref, arg_count } => {
+                    // 引数数チェック
+                    if args.len() != arg_count {
+                        return Err(vec![code_parse_error!(
+                            loc.start,
+                            format!(
+                                "function '{}' expects {} argument(s), but {} were provided",
+                                f,
+                                arg_count,
+                                args.len()
+                            )
+                        )]);
+                    }
+                    Ok(make_located_exec(
+                        ExecExpression::UserFunction(id_ref, args),
+                        loc,
+                    ))
+                }
             }
         }
         Expression::Factor(v) => Ok(make_located_exec(ExecExpression::Factor(v.to_owned()), loc)),
-        Expression::Variable(v) => {
-            // まず alias を解決（チェーン解決）
-            let resolved_name = resolve_alias_or_error(parent_resolver, v, loc.start)?;
-
-            // まず constexpr テーブルを確認（定数式への置換）
-            if let Some(const_val) = parent_resolver.resolve_constexpr(&resolved_name) {
-                return Ok(make_located_exec(ExecExpression::Factor(const_val), loc));
+        Expression::Variable(v) => match resolve_value_or_error(parent_resolver, v, loc.start)? {
+            // constexpr は定数式に置き換える
+            ValueBinding::Constexpr(const_val) => {
+                Ok(make_located_exec(ExecExpression::Factor(const_val), loc))
             }
-            // 変数名を解決
-            let (var_ref, value_type) =
-                resolve_variable_or_error(parent_resolver, &resolved_name, v, loc.start)?;
-            Ok(make_located_exec(
-                ExecExpression::Variable(var_ref, value_type),
+            ValueBinding::Variable(variable) => Ok(make_located_exec(
+                ExecExpression::Variable(variable.id_ref, variable.value_type),
                 loc,
-            ))
-        }
+            )),
+        },
         Expression::ArrayAccess(name, index_expr) => {
             // バグ: 以前は書かれた名前で変数を引いており、alias を解決していなかった。
             // `alias: y(arr); y[1]` が `undefined variable: y` になり、alias と同名の外側の配列があると
             // 黙ってそちらに解決されていた。また constexpr を探さないため、内側の constexpr に隠れた
             // 外側の配列に添字が解決されていた（`a` は constexpr、`a[1]` は隠れた配列）。
-            // 解決策: `Expression::Variable` と同じく alias → constexpr → 変数の順に解決し、
-            // constexpr に解決される名前の添字はエラーにする
-            let resolved_name = resolve_alias_or_error(parent_resolver, name, loc.start)?;
-            if parent_resolver.resolve_constexpr(&resolved_name).is_some() {
-                return Err(vec![code_parse_error!(
-                    loc.start,
-                    format!("semantic error: cannot index constexpr '{}'", name)
-                )]);
-            }
-            let (id_ref, _value_type) =
-                resolve_variable_or_error(parent_resolver, &resolved_name, name, loc.start)?;
+            // 解決策: `Expression::Variable` と同じ探索（スコープ優先で alias・constexpr・変数・関数を引く）で
+            // 解決し、constexpr に解決される名前の添字はエラーにする
+            let variable = match resolve_value_or_error(parent_resolver, name, loc.start)? {
+                ValueBinding::Constexpr(_) => {
+                    return Err(vec![code_parse_error!(
+                        loc.start,
+                        format!("semantic error: cannot index constexpr '{}'", name)
+                    )]);
+                }
+                ValueBinding::Variable(variable) => variable,
+            };
 
             // arr[i] は *(&arr + i) と同義。配列でなくてもインデックスアクセス可能。
-            let array_size = parent_resolver
-                .get_array_size(&resolved_name)
-                .ok_or_else(|| {
-                    vec![code_parse_error!(
-                        loc.start,
-                        format!("undefined variable: {}", name)
-                    )]
-                })?
-                .unwrap_or(1);
+            let array_size = variable.array_size.unwrap_or(1);
 
             let exec_index =
                 convert_to_exec_expression_with_resolver(index_expr, parent_resolver, tables)?;
@@ -551,7 +513,7 @@ pub(super) fn convert_to_exec_expression_with_resolver(
             require_int_type(&exec_index, tables.functions.return_types())?;
 
             Ok(make_located_exec(
-                ExecExpression::ArrayAccess(id_ref, exec_index, array_size),
+                ExecExpression::ArrayAccess(variable.id_ref, exec_index, array_size),
                 loc,
             ))
         }

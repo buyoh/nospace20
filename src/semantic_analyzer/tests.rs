@@ -796,9 +796,9 @@ fn analyze_source(source: &str) -> Result<Program, Vec<CodeParseError>> {
 }
 
 #[test]
-fn test_block_nested_func_array_access_skips_enclosing_block_array() {
-    // ブロック内の関数 g の a[1] は、ブロックの非 static 配列 a[3] ではなくグローバル配列 a[5] を指す。
-    // 解決結果（IdentifierRef）と配列サイズが同じ変数のものであることを確認する
+fn test_block_nested_func_array_access_to_enclosing_block_array_is_error() {
+    // ブロック内の関数 g の a[1] は、ブロックの非 static 配列 a[3]（関数の境界の外）を先に見つけるので
+    // エラーになる。以前は a[3] を読み飛ばして、グローバル配列 a[5] に黙って解決していた
     let source = "
         let: a[5];
         func: f() {
@@ -810,22 +810,12 @@ fn test_block_nested_func_array_access_skips_enclosing_block_array() {
         }
         func: __main() { __puti(f()); }
     ";
-    let scope = analyze_source(source).expect("analyze failed");
-    let g = scope.get_function("g").expect("g must be registered");
-    let return_expr = match &g.block.statements[..] {
-        [LocatedExecStatement {
-            statement: ExecStatement::Return(Some(expr)),
-            ..
-        }] => expr,
-        _ => panic!("g must consist of a single return statement"),
-    };
-    match &return_expr.expression {
-        ExecExpression::ArrayAccess(id_ref, _, array_size) => {
-            assert!(id_ref.is_global, "a must resolve to the global array");
-            assert_eq!(*array_size, 5);
-        }
-        _ => panic!("return expression must be an array access"),
-    }
+    let message = analyze_error_message(source);
+    assert!(
+        message.contains("cannot reference non-static variable 'a' declared outside the function"),
+        "unexpected message: {}",
+        message
+    );
 }
 
 /// 解析のエラーメッセージを 1 つの文字列にまとめる（成功した場合は panic）
@@ -1418,5 +1408,134 @@ fn test_struct_errors_in_inner_scope_have_location() {
         "func: __main() { struct: Q(a@R); struct: R(b@Q); }",
         "recursive struct definition 'Q'",
         "struct: Q",
+    );
+}
+
+/// 関数 `func_name` の `index` 番目の文が `return: 式;` であることを確かめ、その式を返す
+fn return_expression<'p>(
+    program: &'p Program,
+    func_name: &str,
+    index: usize,
+) -> &'p ExecExpression {
+    let func = program
+        .get_function(func_name)
+        .unwrap_or_else(|| panic!("{} must exist", func_name));
+    match &func.block.statements[index].statement {
+        ExecStatement::Return(Some(expr)) => &expr.expression,
+        _ => panic!("statement {} of {} must be a return", index, func_name),
+    }
+}
+
+#[test]
+fn test_scope_first_lookup_inner_variable_hides_outer_constexpr() {
+    // 関数の本体の変数 c は、ルートの constexpr c を隠す（以前は constexpr を全スコープで先に探していた）
+    let program = analyze_source(
+        "constexpr: c(5); func: f() { let: c(9); return: c; } func: g() { return: c; } func: __main() { }",
+    )
+    .expect("analyze failed");
+    match return_expression(&program, "f", 1) {
+        ExecExpression::Variable(id_ref, _) => {
+            assert!(!id_ref.is_global);
+            assert_eq!(id_ref.scope_depth, 0);
+        }
+        _ => panic!("c in f must resolve to the local variable"),
+    }
+    // 同名の変数が無い関数では constexpr のまま
+    assert!(matches!(
+        return_expression(&program, "g", 0),
+        ExecExpression::Factor(5)
+    ));
+}
+
+#[test]
+fn test_scope_first_lookup_hides_constexpr_in_own_initializer() {
+    // `let: c(c + 1)` の右辺の c も、ホイスティングされたローカル変数を指す（外側の constexpr ではない）
+    let program = analyze_source(
+        "constexpr: c(5); func: f() { let: c(c + 1); return: c; } func: __main() { }",
+    )
+    .expect("analyze failed");
+    let f = program.get_function("f").expect("f must exist");
+    let rhs = match &f.block.statements[0].statement {
+        ExecStatement::Expression(expr) => match &expr.expression {
+            ExecExpression::Operation2(Operator2::Assign, _, rhs) => &rhs.expression,
+            _ => panic!("expected the initialization"),
+        },
+        _ => panic!("expected an expression statement"),
+    };
+    match rhs {
+        ExecExpression::Operation2(Operator2::Plus, left, _) => {
+            assert!(matches!(left.expression, ExecExpression::Variable(_, _)))
+        }
+        _ => panic!("expected c + 1"),
+    }
+}
+
+#[test]
+fn test_scope_first_lookup_inner_constexpr_hides_outer_alias() {
+    // 内側の constexpr y は、外側の alias y（x を指す）を隠す
+    let program = analyze_source(
+        "let: x(1); alias: y(x); func: f() { constexpr: y(7); return: y; } func: __main() { }",
+    )
+    .expect("analyze failed");
+    assert!(matches!(
+        return_expression(&program, "f", 0),
+        ExecExpression::Factor(7)
+    ));
+}
+
+#[test]
+fn test_name_kind_mismatch_errors_have_location() {
+    // 値の位置の関数・呼び出しの位置の変数は、名前を書いた位置のエラーになる
+    assert_single_error_at(
+        "func: f() { return: 1; } func: __main() { __puti( f ); }",
+        "'f' is a function and cannot be used as a value",
+        "f );",
+    );
+    assert_single_error_at(
+        "func: __main() { let: x(1); __puti( x() ); }",
+        "'x' is not a function",
+        "x() );",
+    );
+    // alias を経由した場合は、参照先の名前も出す
+    assert_single_error_at(
+        "func: __main() { let: v(1); alias: g(v); __puti( g() ); }",
+        "'g' (alias of 'v') is not a function",
+        "g() );",
+    );
+}
+
+#[test]
+fn test_same_scope_name_conflicts_are_all_reported_at_the_constexpr_or_alias() {
+    // constexpr・alias が関わる同じスコープの重複は、constexpr・alias の宣言の位置に、まとめて報告する
+    let source =
+        "func: __main() { let: a(1); let: x(2); constexpr: a(3); constexpr: b(4); alias: b(x); }";
+    let errors = analyze_source(source).err().expect("analysis must fail");
+    let reported: Vec<(Option<usize>, String)> = errors
+        .iter()
+        .map(|e| (e.code_pointer, e.message.to_string()))
+        .collect();
+    assert_eq!(
+        reported,
+        vec![
+            (
+                source.find("constexpr: a(3)"),
+                "semantic error: the name 'a' is already used".to_string()
+            ),
+            (
+                source.find("alias: b(x)"),
+                "semantic error: the name 'b' is already used".to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_declared_variable_resolving_to_another_declaration_is_error() {
+    // 関数の本体の中の名前空間では、constexpr の登録名（相対の A$c）が変数 c より先の候補になる。
+    // 登録名が違うので重複の検査では捕まらず、変数の宣言の位置でエラーにする（登録名の不一致による既知の問題）
+    assert_single_error_at(
+        "namespace: A { func: f() { namespace: A { constexpr: c(1); } let: c(2); return: c; } } func: __main() { }",
+        "variable 'c' conflicts with constexpr 'c'",
+        "let: c(2)",
     );
 }

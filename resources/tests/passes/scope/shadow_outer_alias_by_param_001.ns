@@ -1,0 +1,12 @@
+# 関数の引数は、外側の同名の alias を隠す（alias の指す g は変わらない） #
+let: g(1);
+alias: a(g);
+func: f(a) {
+  a = a + 5;
+  return: a;
+}
+func: __main() {
+  __puti(f(2));
+  __puti(g);
+  __putc(10);
+}

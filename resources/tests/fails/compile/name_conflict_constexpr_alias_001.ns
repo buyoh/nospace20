@@ -1,0 +1,2 @@
+# エラーケース: 同じスコープの constexpr と alias が同名（以前はエラーにならず alias が勝っていた） #
+func: __main() { let: x; constexpr: c(1); alias: c(x); __puti(c); }

@@ -1,7 +1,0 @@
-# constexpr と同名の repeat のカウンタ #
-constexpr: C(3);
-func: __main() {
-  repeat: C(0), 2, {
-    __puti(1);
-  };
-}

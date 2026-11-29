@@ -1,0 +1,2 @@
+# エラーケース: 同じスコープの変数と alias が同名（alias は宣言の後にあってもよい） #
+func: __main() { let: x(1); let: y(2); alias: y(x); __puti(y); }

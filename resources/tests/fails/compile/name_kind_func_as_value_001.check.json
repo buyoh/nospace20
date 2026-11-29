@@ -1,0 +1,6 @@
+{
+  "type": "compile_error",
+  "contains": [
+    "cannot be used as a value"
+  ]
+}

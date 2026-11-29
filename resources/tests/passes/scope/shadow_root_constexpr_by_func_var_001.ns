@@ -1,0 +1,8 @@
+# 関数の本体の変数は、ルートの同名の constexpr を隠す #
+constexpr: c(5);
+func: f() { let: c(9); return: c; }
+func: __main() {
+  __puti(f());
+  __puti(c);
+  __putc(10);
+}

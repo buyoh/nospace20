@@ -6,10 +6,19 @@ TODO: Update Cargo.toml.
 
 MAJOR
 
+- Language: Referring to a non-static variable of an enclosing function or block from a function body is now always a semantic error (`cannot reference non-static variable '...' declared outside the function`). Previously the variable was skipped and the name silently resolved to a static or global variable of the same name further outside (or failed with `undefined variable` if there was none)
+
+- Language: Names are resolved scope by scope regardless of their kind: an inner variable or constexpr hides an outer function of the same name, and an inner function hides an outer variable or constexpr. A name whose kind does not fit its position is a semantic error (`'f' is a function and cannot be used as a value`, `'x' is not a function`) instead of being skipped. Programs that used the same name for a variable and a function in nested scopes (e.g. a parameter named like its function calling the function recursively) no longer compile
+- Language: Duplicate constexprs in the same scope, and a constexpr or an alias with the same name as a variable, a function, a constexpr or an alias of the same scope are now a semantic error (`the name '...' is already used`). Previously a later constexpr silently replaced the earlier one, an alias won over a constexpr, and a function could share its name with a constexpr or an alias
+
 MINOR
+
+- Language: A variable (including a function parameter and a repeat counter) declared in an inner scope hides a constexpr or an alias of the same name in an outer scope (previously declaring such a variable was the error `variable '...' conflicts with ...`). The variable also hides it in its own initializer and before its declaration
 
 PATCH
 
+- Language: A chain of aliases inside a namespace (e.g. `namespace: N { let: x(3); alias: b(x); alias: a(b); }`) no longer fails with `undefined variable`
+- Language: A local variable is found before an imported alias of the same name (previously the imported alias won)
 - Tools: Add tools/version-diff-report to report how the results of the tests changed between adjacent versions (JSON data and HTML report)
 - Tools: Generate the HTML of tools/version-diff-report and the profile report with Jinja2 templates. The profile report moves from `tools/profile-report.py` to `tools/profile-report/run.sh` (Python 3.10+, creates its own venv on the first run; arguments are unchanged)
 - Tools: The profile comparison report shows inputs with the same label (e.g. `a/p.json` and `b/p.json` without `--label`) as separate columns (previously the later input overwrote the earlier one in both columns), and reports an unreadable input or a JSON whose top level is not an object as an error instead of a traceback

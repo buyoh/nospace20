@@ -1,0 +1,3 @@
+# エラーケース: 呼び出しの位置の alias の参照先が変数 #
+func: f() { return: 7; }
+func: __main() { let: f(5); alias: g(f); __puti(g()); }

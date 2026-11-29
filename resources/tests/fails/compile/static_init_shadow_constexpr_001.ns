@@ -1,0 +1,4 @@
+# エラーケース: static の初期化子から、外側の constexpr c を隠したローカル変数 c を参照する #
+constexpr: c(5);
+func: f() { let: c(1); static: s(c); return: s; }
+func: __main() { __puti(f()); }

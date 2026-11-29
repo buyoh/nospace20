@@ -1,0 +1,3 @@
+# エラーケース: 同じ名前空間の変数と constexpr が同名 #
+namespace: N { let: s(1); constexpr: s(2); }
+func: __main() { __puti(N$s); }

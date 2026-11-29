@@ -1,0 +1,3 @@
+# エラーケース: 内側の constexpr が外側の同名の関数を隠すので、呼び出せない #
+func: k() { return: 3; }
+func: __main() { constexpr: k(1); __puti(k() + k); }

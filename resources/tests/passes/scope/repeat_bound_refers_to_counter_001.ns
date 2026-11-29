@@ -1,0 +1,7 @@
+# repeat の上限の式はカウンタのスコープで評価される。上限の N もカウンタを指す（N < N なので 1 回も実行されない） #
+constexpr: N(3);
+func: __main() {
+  repeat: N(0), N, { __puti(1); };
+  __puti(N);
+  __putc(10);
+}

@@ -1,0 +1,11 @@
+# 関数の本体の変数は、import した同名の constexpr を隠す #
+namespace: N {
+  constexpr: s(1);
+}
+import: N;
+func: __main() {
+  let: s(5);
+  __puti(s);
+  __puti(N$s);
+  __putc(10);
+}

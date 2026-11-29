@@ -1,0 +1,8 @@
+# for の init ブロックの変数は、外側の同名の constexpr を隠す #
+constexpr: K(1);
+func: __main() {
+  for: { let: K(0); } { K < 3; } { K += 1; } { __puti(K); };
+  __putc(32);
+  __puti(K);
+  __putc(10);
+}

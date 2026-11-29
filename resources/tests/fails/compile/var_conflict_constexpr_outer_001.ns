@@ -1,7 +1,0 @@
-# 外側の constexpr と同名の変数の宣言 #
-constexpr: C(3);
-func: __main() {
-  {
-    let: C(5);
-  };
-}

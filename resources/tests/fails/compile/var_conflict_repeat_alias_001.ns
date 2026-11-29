@@ -1,8 +1,0 @@
-# alias と同名の repeat のカウンタ #
-func: __main() {
-  let: x(10);
-  alias: i(x);
-  repeat: i(0), 3, {
-    __puti(i);
-  };
-}
