@@ -1,0 +1,4 @@
+# エラーケース: static の初期化子の呼び出しが、外側の関数 h を隠したローカル変数 h を見つける（関数には解決されない） #
+func: h() { return: 1; }
+func: f() { let: h(1); static: s(h()); return: s; }
+func: __main() { __puti(f()); }

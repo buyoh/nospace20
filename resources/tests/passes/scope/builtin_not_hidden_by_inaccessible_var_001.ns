@@ -1,0 +1,4 @@
+# 組み込み関数と同名の変数が参照できない位置（関数の境界の外・static の初期化子の外）にあっても、呼び出しは組み込み関数 #
+func: outer() { let: __puti(3); func: inner() { __puti(7); } inner(); return: __puti; }
+func: f() { let: __putc(4); static: s({ __putc(65); 2; }); return: s; }
+func: __main() { __puti(outer()); __puti(f()); __putc(10); }

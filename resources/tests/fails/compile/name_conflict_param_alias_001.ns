@@ -1,0 +1,3 @@
+# エラーケース: 関数の引数と、関数の本体の alias が同名 #
+func: f(n) { let: m(1); alias: n(m); return: n; }
+func: __main() { __puti(f(2)); }

@@ -1,0 +1,5 @@
+# 外側の「final 変数への alias」を隠した引数には代入できる（final の検査は引数を見る） #
+final: x(1);
+alias: y(x);
+func: f(y) { y = 5; return: y; }
+func: __main() { __puti(f(2)); __puti(x); __putc(10); }

@@ -2989,3 +2989,34 @@ tests:
     type: compile_error
     path: constexpr_namespace_var_hides_outer_001
     comment: "Error: a constexpr expression in a namespace refers to a variable of the namespace that hides a constexpr outside"
+
+  # scope-first-name-lookup: review fixes
+  - name: test_scope_builtin_not_hidden_by_inaccessible_var_001
+    type: success_io
+    path: scope/builtin_not_hidden_by_inaccessible_var_001
+    comment: "A builtin function is called also where a variable of the same name is not accessible (outside the function boundary / outside a static initializer)"
+
+  - name: test_scope_shadow_outer_alias_to_final_by_param_001
+    type: success_io
+    path: scope/shadow_outer_alias_to_final_by_param_001
+    comment: "A parameter hiding an outer alias of a final variable can be assigned"
+
+  - name: test_compile_error_static_init_call_hidden_by_local_001
+    type: compile_error
+    path: static_init_call_hidden_by_local_001
+    comment: "Error: a call in a static initializer finds a local variable hiding an outer function (not resolved to the function)"
+
+  - name: test_compile_error_name_conflict_param_alias_001
+    type: compile_error
+    path: name_conflict_param_alias_001
+    comment: "Error: a function parameter and an alias in the function body with the same name"
+
+  - name: test_compile_error_name_conflict_alias_constexpr_001
+    type: compile_error
+    path: name_conflict_alias_constexpr_001
+    comment: "Error: an alias and a constexpr with the same name in the same scope (the alias is written first)"
+
+  - name: test_compile_error_param_conflicts_with_body_namespace_constexpr_001
+    type: compile_error
+    path: param_conflicts_with_body_namespace_constexpr_001
+    comment: "Error: a parameter resolves to a constexpr of a namespace in the function body (registered names differ, so it is not a duplicate; the parameter used to be silently replaced)"

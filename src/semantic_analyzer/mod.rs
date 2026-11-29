@@ -137,12 +137,16 @@ fn analyze_internal_with_parent(
     let is_function_scope = matches!(scope_type, ScopeType::Root | ScopeType::Function { .. });
 
     // 初期変数を登録（関数の引数）
+    let mut initial_arg_names: Vec<String> = Vec::new();
+    let mut initial_arg_location = 0usize;
     if let Some(InitialVars {
         vars,
         declaration_location,
     }) = initial_vars
     {
+        initial_arg_location = declaration_location;
         for (var_name, type_annot) in vars {
+            initial_arg_names.push(var_name.clone());
             let value_type = match type_annot {
                 None => ValueType::Int,
                 Some(spec) => match spec {
@@ -309,6 +313,17 @@ fn analyze_internal_with_parent(
         );
         new_resolver
     };
+
+    // 関数の引数が、名前で引いたときに引数自身に解決されることを確かめる（`let:` の宣言と同じ検査）。
+    // バグ: 外側の alias・constexpr と同名の変数の宣言を許したときに引数の検査を削除したため、関数の本体の
+    // 中の名前空間の constexpr・alias（登録名が候補とずれ、重複の検査では捕まらない）に引数の名前が黙って
+    // 解決されていた（`namespace: A { func: f(c) { namespace: A { constexpr: c(1); } return: c; } }` が 1）。
+    // 解決策: 引数も宣言した変数として引き、別の宣言に当たればエラーにする
+    for arg_name in &initial_arg_names {
+        resolver
+            .resolve_declared_variable(arg_name)
+            .map_err(|message| vec![code_parse_error!(initial_arg_location, message)])?;
+    }
 
     // パス2: 文の変換（statement モジュールに委譲）
     let exec_statements = statement::convert_to_exec_statements(

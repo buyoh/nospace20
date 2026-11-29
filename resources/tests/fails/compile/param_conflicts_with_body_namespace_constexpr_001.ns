@@ -1,0 +1,3 @@
+# エラーケース: 引数 c の名前が、関数の本体の中の名前空間の constexpr に解決される（登録名のずれによる既知の問題） #
+namespace: A { func: f(c) { namespace: A { constexpr: c(1); } return: c; } }
+func: __main() { __puti(A$f(7)); }

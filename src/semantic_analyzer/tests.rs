@@ -1715,3 +1715,47 @@ fn test_constexpr_failed_definition_is_not_reported_as_circular() {
         .iter()
         .all(|e| e.message.contains("division by zero")));
 }
+
+#[test]
+fn test_declared_parameter_resolving_to_another_declaration_is_error() {
+    // 引数も `let:` と同じく、名前で引いたときに別の宣言（登録名のずれた constexpr）に当たればエラーにする
+    assert_single_error_at(
+        "namespace: A { func: f(c) { namespace: A { constexpr: c(1); } return: c; } } func: __main() { }",
+        "variable 'c' conflicts with constexpr 'c'",
+        "func: f(c)",
+    );
+}
+
+#[test]
+fn test_declared_variable_is_looked_up_only_in_its_own_scope() {
+    // 関数の本体の中の名前空間の変数は、登録名（N$x）が候補（A$N$x・A$x・x）とずれて見つからない。
+    // 外側のスコープの同名の変数 x には解決しない（以前は黙ってルートの x を初期化していた）
+    assert_single_error_at(
+        "let: x(7); namespace: A { func: f() { namespace: N { let: x(1); } } } func: __main() { }",
+        "undefined variable: x",
+        "let: x(1)",
+    );
+}
+
+#[test]
+fn test_builtin_call_is_not_hidden_by_inaccessible_variable() {
+    // 関数の境界の外の非 static 変数 __puti は、inner の中の組み込み関数の呼び出しを隠さない
+    let program = analyze_source(
+        "func: outer() { let: __puti(3); func: inner() { __puti(7); } } func: __main() { }",
+    )
+    .expect("analyze failed");
+    let inner = program.get_function("inner").expect("inner must exist");
+    match &inner.block.statements[0].statement {
+        ExecStatement::Expression(expr) => assert!(matches!(
+            expr.expression,
+            ExecExpression::BuiltinFunction(BuiltinFunctionKind::Puti, _)
+        )),
+        _ => panic!("expected an expression statement"),
+    }
+    // 値の位置では、参照できない変数のエラーになる
+    assert_single_error_at(
+        "func: outer() { let: __puti(3); func: inner() { return: __puti ; } } func: __main() { }",
+        "cannot reference non-static variable '__puti' declared outside the function",
+        "__puti ;",
+    );
+}

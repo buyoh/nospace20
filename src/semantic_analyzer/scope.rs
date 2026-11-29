@@ -300,6 +300,17 @@ impl NameLookup<'_> {
     }
 }
 
+/// 名前を書いた位置の種類
+///
+/// 引く表は位置によらない。見つかった宣言が位置に合うかの判定と、組み込み関数の判定に使う。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NameUse {
+    /// 値の位置（式・代入の左辺・添字）
+    Value,
+    /// 呼び出しの位置（`f(...)`）
+    Call,
+}
+
 /// 名前の探索を始める位置
 struct LookupOrigin {
     /// 探索を始めるスコープ（`scope_stack` のインデックス。最内は `len - 1`）
@@ -574,14 +585,26 @@ impl<'a> ScopeResolver<'a> {
         }
         let candidates = self.candidate_names_with_import(&origin.namespace_path, name);
         for scope_index in (0..=origin.scope_index).rev() {
-            for candidate in &candidates {
-                if let Some(hit) = self.lookup_in_scope(scope_index, candidate)? {
-                    return Ok(Some(FoundHit {
-                        scope_index,
-                        registered_name: candidate.clone(),
-                        hit,
-                    }));
-                }
+            if let Some(found) = self.find_hit_in_scope(scope_index, &candidates)? {
+                return Ok(Some(found));
+            }
+        }
+        Ok(None)
+    }
+
+    /// 1 つのスコープ（`scope_stack[scope_index]`）で名前の候補を順に試し、最初に見つかった宣言を返す
+    fn find_hit_in_scope(
+        &self,
+        scope_index: usize,
+        candidates: &[String],
+    ) -> Result<Option<FoundHit<'a>>, NameError> {
+        for candidate in candidates {
+            if let Some(hit) = self.lookup_in_scope(scope_index, candidate)? {
+                return Ok(Some(FoundHit {
+                    scope_index,
+                    registered_name: candidate.clone(),
+                    hit,
+                }));
             }
         }
         Ok(None)
@@ -621,10 +644,18 @@ impl<'a> ScopeResolver<'a> {
     /// 解決策: alias を見つけたスコープ・名前空間を起点に参照先を探す（`alias_target_origin`）。alias が指す実体は
     /// 宣言した位置で 1 つに決まる。参照できるか（関数の境界・static の初期化子）は、名前を書いた位置から判定する
     /// （`check_variable_in_scope`）。
+    ///
+    /// バグ: 呼び出しの位置で、組み込み関数と同名の参照できない変数（関数の境界の外・static の初期化子の外の
+    /// 非 static 変数）を見つけると、組み込み関数の判定より先にエラーにしていた
+    /// （`func: outer() { let: __puti(3); func: inner() { __puti(7); } }` が `cannot reference ...`）。
+    /// 同じ関数の中の同名の変数は組み込み関数を隠さないので、挙動が揃っていなかった。
+    /// 解決策: 呼び出しの位置で、alias をたどり終えた名前が組み込み関数の名前なら、参照できない変数は
+    /// 「見つかった変数」と同じく無視する（呼び出し側が組み込み関数に解決する）。
     fn lookup_name(
         &self,
         use_origin: LookupOrigin,
         name: &str,
+        name_use: NameUse,
     ) -> Result<NameLookup<'a>, NameError> {
         use std::collections::BTreeSet;
         // たどった alias（宣言したスコープと登録名。巡回の検出用）
@@ -633,18 +664,24 @@ impl<'a> ScopeResolver<'a> {
         // 探索を始める位置。最初は名前を書いた位置、alias の参照先は alias を宣言した位置
         let mut origin = use_origin;
         loop {
-            let found = self.find_first_hit(&origin, &current).map_err(|error| {
-                match error {
-                    // alias が指す実体を、名前を書いた位置から参照できない
-                    NameError::InaccessibleVariable { message, .. } => {
-                        NameError::InaccessibleVariable {
-                            message,
-                            via_alias: !visited.is_empty(),
-                        }
-                    }
-                    other => other,
+            let found = match self.find_first_hit(&origin, &current) {
+                Ok(found) => found,
+                // 組み込み関数の呼び出しは、同名の変数に隠されない（参照できない変数にも隠されない）
+                Err(NameError::InaccessibleVariable { .. })
+                    if name_use == NameUse::Call
+                        && BuiltinFunctionKind::convert_name_to_builtin(&current).is_some() =>
+                {
+                    None
                 }
-            })?;
+                // alias が指す実体を、名前を書いた位置から参照できない
+                Err(NameError::InaccessibleVariable { message, .. }) => {
+                    return Err(NameError::InaccessibleVariable {
+                        message,
+                        via_alias: !visited.is_empty(),
+                    })
+                }
+                Err(other) => return Err(other),
+            };
             match found {
                 Some(FoundHit {
                     scope_index,
@@ -708,7 +745,7 @@ impl<'a> ScopeResolver<'a> {
         use_origin: LookupOrigin,
         name: &str,
     ) -> Result<Option<ValueBinding>, NameError> {
-        let lookup = self.lookup_name(use_origin, name)?;
+        let lookup = self.lookup_name(use_origin, name, NameUse::Value)?;
         match &lookup.declaration {
             None => Ok(None),
             Some(Declaration::Constexpr(value)) => Ok(Some(ValueBinding::Constexpr(*value))),
@@ -723,11 +760,11 @@ impl<'a> ScopeResolver<'a> {
 
     /// 呼び出しの位置（`f(...)`）の名前を解決する。見つからなければ `Ok(None)`
     ///
-    /// 組み込み関数は、alias の解決の後・利用者の宣言より先に判定する（利用者の宣言に隠されない。
-    /// 組み込み関数と同名の alias は alias が優先される）。
+    /// 組み込み関数は、alias をたどり終えた名前で判定する。同名の変数・constexpr・関数には隠されない
+    /// （参照できない変数にも隠されない）。組み込み関数と同名の alias は alias が優先される。
     /// 巡回 alias・参照できない変数・変数や constexpr（呼び出せない）は `Err`。
     pub fn resolve_call(&self, name: &str) -> Result<Option<CallBinding>, NameError> {
-        let lookup = self.lookup_name(self.use_origin(), name)?;
+        let lookup = self.lookup_name(self.use_origin(), name, NameUse::Call)?;
         if let Some(kind) = BuiltinFunctionKind::convert_name_to_builtin(&lookup.name) {
             return Ok(Some(CallBinding::Builtin(kind)));
         }
@@ -751,16 +788,18 @@ impl<'a> ScopeResolver<'a> {
         }
     }
 
-    /// 宣言した変数（`let: name`）自身を解決する。`Err` はエラーメッセージ
+    /// 現在のスコープで宣言した変数（`let: name`・関数の引数）自身を解決する。`Err` はエラーメッセージ
     ///
-    /// 宣言と同じ規則で名前を引くが、alias はたどらない（宣言した変数は alias の参照先ではない）。
+    /// 宣言した変数は必ず現在のスコープ（最内の段）にあるので、最内の段だけを、名前を書いたときと同じ
+    /// 候補の順で引く。alias はたどらない（宣言した変数は alias の参照先ではない）。
     /// 同じスコープの同名の alias・constexpr・関数は重複の検査（`name_conflict`）が先に報告するので、
     /// 通常は宣言した変数自身が見つかる。
     ///
-    /// NOTE: 関数の本体の中の名前空間では、constexpr・alias の登録名（スコープからの相対。`A$c`）と候補の名前
-    /// （絶対のプレフィックスから作る）がずれるため、宣言した変数より先に別の宣言が見つかることがある
-    /// （`namespace: A { func: f() { namespace: A { constexpr: c(1); } let: c(2); } }` の `c`）。
-    /// 登録名が違うので重複の検査では捕まらない。変数を名前で参照できないので、ここでエラーにする。
+    /// NOTE: 関数の本体の中の名前空間では、登録名（スコープからの相対。`A$c`）と候補の名前（絶対の
+    /// プレフィックスから作る）がずれるため、宣言した変数より先に別の宣言が見つかる、または宣言した変数が
+    /// 見つからないことがある（`namespace: A { func: f() { namespace: A { constexpr: c(1); } let: c(2); } }` の
+    /// `c` は constexpr `A$c` に当たる）。登録名が違うので重複の検査では捕まらない。変数を名前で参照できない
+    /// ので、ここでエラーにする（外側のスコープの同名の変数には解決しない）。
     /// 登録名が揃えば解消する既知の問題（docs-ai の namespace-scope-relative-names）。
     pub fn resolve_declared_variable(&self, name: &str) -> Result<ResolvedVariable, String> {
         let conflict = |kind: &str| {
@@ -769,8 +808,13 @@ impl<'a> ScopeResolver<'a> {
                 name, kind, name
             )
         };
+        let undefined = || format!("undefined variable: {}", name);
+        let Some(innermost_index) = self.scope_stack.len().checked_sub(1) else {
+            return Err(undefined());
+        };
+        let candidates = namespace_candidate_names(&self.namespace_prefix, name);
         let found = self
-            .find_first_hit(&self.use_origin(), name)
+            .find_hit_in_scope(innermost_index, &candidates)
             .map_err(|error| error.message(name))?;
         match found.map(|found| found.hit) {
             Some(ScopeHit::Declaration(Declaration::Variable(found))) => {
@@ -779,7 +823,7 @@ impl<'a> ScopeResolver<'a> {
             Some(ScopeHit::Alias(_)) => Err(conflict("alias")),
             Some(ScopeHit::Declaration(Declaration::Constexpr(_))) => Err(conflict("constexpr")),
             Some(ScopeHit::Declaration(Declaration::Function(_))) => Err(conflict("function")),
-            None => Err(format!("undefined variable: {}", name)),
+            None => Err(undefined()),
         }
     }
 
