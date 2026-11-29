@@ -2867,3 +2867,54 @@ tests:
     type: compile_error
     path: name_conflict_namespace_constexpr_001
     comment: "Error: a variable and a constexpr with the same name in the same namespace"
+
+  # scope-first-name-lookup 03: the target of an alias is looked up from the declaration of the alias
+  - name: test_scope_alias_target_from_declaration_001
+    type: success_io
+    path: scope/alias_target_from_declaration_001
+    comment: "The target of an alias is looked up from where the alias is declared, not from where it is used"
+
+  - name: test_scope_alias_target_same_scope_hoisted_001
+    type: success_io
+    path: scope/alias_target_same_scope_hoisted_001
+    comment: "An alias refers to a variable of its own scope even when the variable is declared after the alias (hoisting)"
+
+  - name: test_namespace_alias_target_in_declaring_namespace_001
+    type: success_io
+    path: namespace/alias_target_in_declaring_namespace_001
+    comment: "The target of a namespace alias is looked up in the namespace of the alias, not in the importing namespace"
+
+  - name: test_namespace_alias_chain_qualified_from_outside_001
+    type: success_io
+    path: namespace/alias_chain_qualified_from_outside_001
+    comment: "A chain of namespace aliases used by a qualified name from outside the namespace"
+
+  - name: test_scope_alias_to_func_not_hidden_by_local_var_001
+    type: success_io
+    path: scope/alias_to_func_not_hidden_by_local_var_001
+    comment: "An alias of a function keeps referring to the function where a local variable has the name of the function"
+
+  - name: test_scope_alias_no_false_cycle_001
+    type: success_io
+    path: scope/alias_no_false_cycle_001
+    comment: "An inner alias b(a) and an outer alias a(b) are not a cycle: the outer b is looked up from the outer scope"
+
+  - name: test_compile_error_alias_target_outside_func_boundary_001
+    type: compile_error
+    path: alias_target_outside_func_boundary_001
+    comment: "Error: an alias of a local variable of the outer function is used in a nested function (not resolved to the global of the same name)"
+
+  - name: test_compile_error_alias_target_outside_func_boundary_002
+    type: compile_error
+    path: alias_target_outside_func_boundary_002
+    comment: "Error: an alias declared in a nested function refers to a local variable of the outer function"
+
+  - name: test_compile_error_alias_to_func_as_value_001
+    type: compile_error
+    path: alias_to_func_as_value_001
+    comment: "Error: an alias of a function used as a value where a local variable has the name of the function"
+
+  - name: test_compile_error_static_init_alias_to_local_001
+    type: compile_error
+    path: static_init_alias_to_local_001
+    comment: "Error: a static initializer uses an alias of a non-static variable outside the initializer"

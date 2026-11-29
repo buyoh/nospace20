@@ -58,8 +58,12 @@ pub(super) enum CallBinding {
 pub(super) enum NameError {
     /// alias の定義が巡回している
     CircularAlias,
-    /// 参照できない変数（関数の境界の外・static の初期化子の外の非 static 変数）を見つけた。値はエラーメッセージ
-    InaccessibleVariable(String),
+    /// 参照できない変数（関数の境界の外・static の初期化子の外の非 static 変数）を見つけた
+    InaccessibleVariable {
+        message: String,
+        /// alias を経由して見つけたか（alias が指す実体を、名前を書いた位置から参照できない）
+        via_alias: bool,
+    },
     /// 値の位置の名前が関数に解決された。`alias_target` は alias を経由した場合の参照先の名前
     FunctionAsValue { alias_target: Option<String> },
     /// 呼び出しの位置の名前が変数・constexpr に解決された。`alias_target` は `FunctionAsValue` と同じ
@@ -79,7 +83,13 @@ impl NameError {
                 "circular alias reference detected: '{}' is part of a cyclic definition",
                 written_name
             ),
-            NameError::InaccessibleVariable(message) => message.clone(),
+            NameError::InaccessibleVariable { message, via_alias } => {
+                if *via_alias {
+                    format!("{} (referenced through alias '{}')", message, written_name)
+                } else {
+                    message.clone()
+                }
+            }
             NameError::FunctionAsValue { alias_target } => format!(
                 "semantic error: {} is a function and cannot be used as a value",
                 subject(alias_target)
@@ -227,6 +237,9 @@ pub(super) struct ScopeInfo<'a> {
     pub struct_name_to_index: &'a BTreeMap<String, usize>,
     /// このスコープが関数スコープかどうか
     pub is_function_scope: bool,
+    /// スコープを開始したときの名前空間（絶対。例: 名前空間 `N` の中の関数の本体なら `["N"]`）。
+    /// alias・constexpr・変数の登録名は、ここからの相対の名前空間のプレフィックスを持つ
+    pub base_namespace: Vec<String>,
 }
 
 /// 関数境界を考慮した変数探索で見つかった変数
@@ -259,6 +272,15 @@ enum ScopeHit<'a> {
     /// alias。値は参照先の名前
     Alias(&'a str),
     Declaration(Declaration<'a>),
+}
+
+/// 探索で最初に見つかった宣言と、見つけた場所
+struct FoundHit<'a> {
+    /// 見つけたスコープ（`scope_stack` のインデックス）
+    scope_index: usize,
+    /// 見つけた登録名（名前の候補のうち一致したもの）
+    registered_name: String,
+    hit: ScopeHit<'a>,
 }
 
 /// alias をたどり終えた名前の探索の結果
@@ -385,6 +407,8 @@ impl<'a> ScopeResolver<'a> {
             struct_definitions,
             struct_name_to_index,
             is_function_scope,
+            // スコープは、積む時点のリゾルバの名前空間の中で始まる
+            base_namespace: self.namespace_prefix.clone(),
         });
     }
 
@@ -519,7 +543,10 @@ impl<'a> ScopeResolver<'a> {
                 return Ok(Some(ScopeHit::Declaration(Declaration::Variable(found))))
             }
             VariableLookup::Forbidden(message) => {
-                return Err(NameError::InaccessibleVariable(message))
+                return Err(NameError::InaccessibleVariable {
+                    message,
+                    via_alias: false,
+                })
             }
             VariableLookup::NotFound => {}
         }
@@ -529,7 +556,7 @@ impl<'a> ScopeResolver<'a> {
         Ok(None)
     }
 
-    /// `origin` からスコープを外側へ順に見て、最初に見つかった宣言と、その登録名を返す
+    /// `origin` からスコープを外側へ順に見て、最初に見つかった宣言を返す
     ///
     /// スコープを内側から順に見て、各スコープで名前の候補（現在の名前空間 → 外側の名前空間 → 名前空間の外 →
     /// import）を順に試す。
@@ -541,7 +568,7 @@ impl<'a> ScopeResolver<'a> {
         &self,
         origin: &LookupOrigin,
         name: &str,
-    ) -> Result<Option<(String, ScopeHit<'a>)>, NameError> {
+    ) -> Result<Option<FoundHit<'a>>, NameError> {
         if self.scope_stack.is_empty() {
             return Ok(None);
         }
@@ -549,11 +576,31 @@ impl<'a> ScopeResolver<'a> {
         for scope_index in (0..=origin.scope_index).rev() {
             for candidate in &candidates {
                 if let Some(hit) = self.lookup_in_scope(scope_index, candidate)? {
-                    return Ok(Some((candidate.clone(), hit)));
+                    return Ok(Some(FoundHit {
+                        scope_index,
+                        registered_name: candidate.clone(),
+                        hit,
+                    }));
                 }
             }
         }
         Ok(None)
+    }
+
+    /// スコープ `scope_index` に登録名 `registered_name` で宣言された alias の、参照先を探し始める位置
+    ///
+    /// alias は、宣言したスコープの表に「このスコープ・この名前空間から見た参照先の実体」を足す機能なので、
+    /// 参照先は alias を宣言したスコープ（同じスコープの宣言も参照先になれる）と名前空間から探す。
+    /// 名前空間は、スコープを開始したときの名前空間に、登録名の名前空間の部分（`A$v` の `A`）を足したもの。
+    fn alias_target_origin(&self, scope_index: usize, registered_name: &str) -> LookupOrigin {
+        let mut namespace_path = self.scope_stack[scope_index].base_namespace.clone();
+        if let Some((namespace, _)) = registered_name.rsplit_once('$') {
+            namespace_path.extend(namespace.split('$').map(str::to_string));
+        }
+        LookupOrigin {
+            scope_index,
+            namespace_path,
+        }
     }
 
     /// 名前を、種類（alias・constexpr・変数・関数）によらずスコープ優先で探し、alias をたどり終えた結果を返す
@@ -567,22 +614,49 @@ impl<'a> ScopeResolver<'a> {
     /// import した alias が優先されていた。
     /// 解決策: スコープを内側から順に、各スコープで種類によらず探す。alias が見つかったら、参照先の名前で
     /// 同じ探索（名前空間の候補・import を含む）をやり直す。
+    ///
+    /// バグ: alias の参照先を、名前を書いた位置（最内のスコープ・現在の名前空間）から探していたため、書いた位置で
+    /// 参照先と同名の宣言があるとそちらに解決されていた（`let: x(1); alias: y(x); func: f() { { let: x(2); y } }`
+    /// の `y` が 2）。名前空間の alias は、import した側の名前空間で参照先を探していた。
+    /// 解決策: alias を見つけたスコープ・名前空間を起点に参照先を探す（`alias_target_origin`）。alias が指す実体は
+    /// 宣言した位置で 1 つに決まる。参照できるか（関数の境界・static の初期化子）は、名前を書いた位置から判定する
+    /// （`check_variable_in_scope`）。
     fn lookup_name(&self, name: &str) -> Result<NameLookup<'a>, NameError> {
         use std::collections::BTreeSet;
-        // たどった alias の登録名（巡回の検出用）
-        let mut visited: BTreeSet<String> = BTreeSet::new();
+        // たどった alias（宣言したスコープと登録名。巡回の検出用）
+        let mut visited: BTreeSet<(usize, String)> = BTreeSet::new();
         let mut current = name.to_string();
+        // 探索を始める位置。最初は名前を書いた位置、alias の参照先は alias を宣言した位置
+        let mut origin = self.use_origin();
         loop {
-            // 探索を始める位置。alias の参照先も、名前を書いた位置から探す
-            let origin = self.use_origin();
-            match self.find_first_hit(&origin, &current)? {
-                Some((alias_name, ScopeHit::Alias(target))) => {
-                    if !visited.insert(alias_name) {
+            let found = self.find_first_hit(&origin, &current).map_err(|error| {
+                match error {
+                    // alias が指す実体を、名前を書いた位置から参照できない
+                    NameError::InaccessibleVariable { message, .. } => {
+                        NameError::InaccessibleVariable {
+                            message,
+                            via_alias: !visited.is_empty(),
+                        }
+                    }
+                    other => other,
+                }
+            })?;
+            match found {
+                Some(FoundHit {
+                    scope_index,
+                    registered_name,
+                    hit: ScopeHit::Alias(target),
+                }) => {
+                    origin = self.alias_target_origin(scope_index, &registered_name);
+                    if !visited.insert((scope_index, registered_name)) {
                         return Err(NameError::CircularAlias);
                     }
                     current = target.to_string();
                 }
-                Some((_, ScopeHit::Declaration(declaration))) => {
+                Some(FoundHit {
+                    hit: ScopeHit::Declaration(declaration),
+                    ..
+                }) => {
                     return Ok(NameLookup {
                         name: current,
                         via_alias: !visited.is_empty(),
@@ -666,19 +740,17 @@ impl<'a> ScopeResolver<'a> {
                 name, kind, name
             )
         };
-        match self.find_first_hit(&self.use_origin(), name) {
-            Ok(Some((_, ScopeHit::Declaration(Declaration::Variable(found))))) => {
+        let found = self
+            .find_first_hit(&self.use_origin(), name)
+            .map_err(|error| error.message(name))?;
+        match found.map(|found| found.hit) {
+            Some(ScopeHit::Declaration(Declaration::Variable(found))) => {
                 Ok(self.make_resolved_variable(&found))
             }
-            Ok(Some((_, ScopeHit::Alias(_)))) => Err(conflict("alias")),
-            Ok(Some((_, ScopeHit::Declaration(Declaration::Constexpr(_))))) => {
-                Err(conflict("constexpr"))
-            }
-            Ok(Some((_, ScopeHit::Declaration(Declaration::Function(_))))) => {
-                Err(conflict("function"))
-            }
-            Ok(None) => Err(format!("undefined variable: {}", name)),
-            Err(error) => Err(error.message(name)),
+            Some(ScopeHit::Alias(_)) => Err(conflict("alias")),
+            Some(ScopeHit::Declaration(Declaration::Constexpr(_))) => Err(conflict("constexpr")),
+            Some(ScopeHit::Declaration(Declaration::Function(_))) => Err(conflict("function")),
+            None => Err(format!("undefined variable: {}", name)),
         }
     }
 

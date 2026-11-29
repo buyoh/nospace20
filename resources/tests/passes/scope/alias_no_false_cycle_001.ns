@@ -1,0 +1,5 @@
+# 外側の alias: a(b) と内側の alias: b(a) は巡回しない（外側の a の参照先 b は外側から探す） #
+let: b(3);
+alias: a(b);
+func: f() { alias: b(a); return: b; }
+func: __main() { __puti(f()); __putc(10); }

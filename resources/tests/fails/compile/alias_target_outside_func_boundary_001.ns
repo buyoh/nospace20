@@ -1,0 +1,4 @@
+# エラーケース: 外側の関数のローカル変数を指す alias を、入れ子の関数から使う（同名のグローバル変数には解決されない） #
+let: x(0);
+func: outer() { let: x(1); alias: y(x); func: inner() { return: y; } return: inner(); }
+func: __main() { __puti(outer()); }

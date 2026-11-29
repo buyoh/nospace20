@@ -1,0 +1,3 @@
+# エラーケース: static の初期化子で、初期化子の外の非 static 変数を指す alias を使う #
+func: f() { let: x(1); alias: y(x); static: s(y); return: s; }
+func: __main() { __puti(f()); }

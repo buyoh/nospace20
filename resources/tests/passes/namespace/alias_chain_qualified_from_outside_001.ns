@@ -1,0 +1,10 @@
+# 名前空間の中の alias のチェーンを、名前空間の外から修飾名で使う（参照先は alias の名前空間から探す） #
+namespace: M { let: y(4); alias: q(y); alias: p(q); }
+func: __main() {
+  namespace: N { let: x(3); alias: b(x); alias: a(b); }
+  __puti(N$a);
+  __puti(M$p);
+  M$p = 8;
+  __puti(M$y);
+  __putc(10);
+}

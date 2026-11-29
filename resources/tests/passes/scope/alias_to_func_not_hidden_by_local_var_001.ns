@@ -1,0 +1,4 @@
+# 関数の alias は、使う位置に関数と同名の変数があっても関数を指す #
+func: f() { return: 1; }
+alias: g(f);
+func: __main() { let: f(5); __puti(g()); __puti(f); __putc(10); }

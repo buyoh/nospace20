@@ -1,0 +1,14 @@
+# alias の参照先は、alias を宣言した位置から探す。使う位置に参照先と同名の変数があっても影響しない #
+let: x(1);
+alias: y(x);
+func: f() {
+  let: p(3);
+  alias: q(p);
+  { let: p(4); return: q; };
+}
+func: __main() {
+  { let: x(2); __puti(y); y = 6; __puti(x); };
+  __puti(x);
+  __puti(f());
+  __putc(10);
+}

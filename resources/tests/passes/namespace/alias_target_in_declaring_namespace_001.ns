@@ -1,0 +1,17 @@
+# 名前空間の alias の参照先は、alias を宣言した名前空間から探す（import した側の同名の変数には解決されない） #
+namespace: A { let: w(5); alias: v(w); }
+namespace: B {
+  import: weak: A;
+  let: w(7);
+  func: f() { return: v; }
+}
+namespace: C {
+  import: A;
+  func: f() { return: v; }
+}
+func: __main() {
+  __puti(B$f());
+  __puti(C$f());
+  __puti(A$v);
+  __putc(10);
+}

@@ -1,0 +1,4 @@
+# alias と同じスコープの変数は、alias より後に宣言されていても参照先になる（ホイスティング）。外側の x ではない #
+let: x(4);
+func: f() { alias: y(x); let: x(5); return: y; }
+func: __main() { __puti(f()); __puti(x); __putc(10); }

@@ -1539,3 +1539,49 @@ fn test_declared_variable_resolving_to_another_declaration_is_error() {
         "let: c(2)",
     );
 }
+
+#[test]
+fn test_alias_target_is_looked_up_from_the_declaration_of_the_alias() {
+    // alias y の参照先 x は、y を宣言したルートから探す。使う位置（f のブロック）の同名の変数 x には解決されない
+    let program = analyze_source(
+        "let: x(1); alias: y(x); func: f() { { let: x(2); return: y; }; } func: __main() { }",
+    )
+    .expect("analyze failed");
+    let f = program.get_function("f").expect("f must exist");
+    let block = match &f.block.statements[0].statement {
+        ExecStatement::Expression(expr) => match &expr.expression {
+            ExecExpression::Block(block) => block,
+            _ => panic!("expected a block"),
+        },
+        _ => panic!("expected an expression statement"),
+    };
+    match &block.statements[1].statement {
+        ExecStatement::Return(Some(expr)) => match &expr.expression {
+            ExecExpression::Variable(id_ref, _) => {
+                assert!(id_ref.is_global, "y must refer to the global x")
+            }
+            _ => panic!("expected a variable"),
+        },
+        _ => panic!("expected a return statement"),
+    }
+}
+
+#[test]
+fn test_alias_to_inaccessible_variable_reports_the_alias() {
+    // alias が指す実体（outer のローカル変数）を inner から参照できない。エラーには alias の名前も出す
+    assert_single_error_at(
+        "let: x(0); func: outer() { let: x(1); alias: y(x); func: inner() { return: y ; } } func: __main() { }",
+        "cannot reference non-static variable 'x' declared outside the function (referenced through alias 'y')",
+        "y ;",
+    );
+}
+
+#[test]
+fn test_circular_alias_across_scopes_is_detected() {
+    // 同じスコープの巡回は、たどった alias（スコープと登録名）で検出する
+    assert_single_error_at(
+        "func: __main() { alias: a(b); alias: b(c); alias: c(a); __puti( a ); }",
+        "circular alias reference detected: 'a'",
+        "a );",
+    );
+}
