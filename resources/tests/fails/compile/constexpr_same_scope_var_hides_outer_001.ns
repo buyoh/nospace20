@@ -1,0 +1,3 @@
+# エラーケース: constexpr の式の c は、外側の constexpr を隠した同じスコープの変数を指す（定数ではない） #
+constexpr: c(5);
+func: __main() { let: c(9); constexpr: k(c); __puti(k); }

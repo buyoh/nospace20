@@ -1,0 +1,3 @@
+# エラーケース: constexpr ブロックの中で、外側のスコープの constexpr に代入する #
+constexpr: A(2);
+func: __main() { constexpr: B { A += 3; A; }; __puti(B); }

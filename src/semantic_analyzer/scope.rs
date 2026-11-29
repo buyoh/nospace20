@@ -308,6 +308,24 @@ struct LookupOrigin {
     namespace_path: Vec<String>,
 }
 
+/// 名前空間 `namespace_path` の中に書いた名前の候補を、探す順に並べる
+///
+/// 現在の名前空間 → 外側の名前空間 → 名前空間の外（`["A", "B"]` の中の `x` なら `A$B$x` → `A$x` → `x`）。
+/// 修飾名（`N$x`）も同じ規則で候補を作る。
+pub(super) fn namespace_candidate_names(namespace_path: &[String], name: &str) -> Vec<String> {
+    // プレフィックスを段階的に減らしながら候補を生成
+    (0..=namespace_path.len())
+        .rev()
+        .map(|i| {
+            if i == 0 {
+                name.to_string()
+            } else {
+                format!("{}${}", namespace_path[..i].join("$"), name)
+            }
+        })
+        .collect()
+}
+
 /// 名前解決と、解析位置の実行文脈
 ///
 /// 2パス解析のパス2で使用され、
@@ -425,27 +443,9 @@ impl<'a> ScopeResolver<'a> {
         }
     }
 
-    /// 名前空間 `namespace_path` の中に書いた名前の候補を、探す順に並べる
-    ///
-    /// 現在の名前空間 → 外側の名前空間 → 名前空間の外（`["A", "B"]` の中の `x` なら `A$B$x` → `A$x` → `x`）。
-    /// 修飾名（`N$x`）も同じ規則で候補を作る。
-    fn ns_candidate_names(namespace_path: &[String], name: &str) -> Vec<String> {
-        // プレフィックスを段階的に減らしながら候補を生成
-        (0..=namespace_path.len())
-            .rev()
-            .map(|i| {
-                if i == 0 {
-                    name.to_string()
-                } else {
-                    format!("{}${}", namespace_path[..i].join("$"), name)
-                }
-            })
-            .collect()
-    }
-
-    /// 名前空間の候補（`ns_candidate_names` の順）と、import した完全修飾名（あれば）を、探す順に並べる
+    /// 名前空間の候補（`namespace_candidate_names` の順）と、import した完全修飾名（あれば）を、探す順に並べる
     fn candidate_names_with_import(&self, namespace_path: &[String], name: &str) -> Vec<String> {
-        let mut names = Self::ns_candidate_names(namespace_path, name);
+        let mut names = namespace_candidate_names(namespace_path, name);
         if let Some(imported) = self.resolve_imported_name(namespace_path, name) {
             names.push(imported);
         }
@@ -621,13 +621,17 @@ impl<'a> ScopeResolver<'a> {
     /// 解決策: alias を見つけたスコープ・名前空間を起点に参照先を探す（`alias_target_origin`）。alias が指す実体は
     /// 宣言した位置で 1 つに決まる。参照できるか（関数の境界・static の初期化子）は、名前を書いた位置から判定する
     /// （`check_variable_in_scope`）。
-    fn lookup_name(&self, name: &str) -> Result<NameLookup<'a>, NameError> {
+    fn lookup_name(
+        &self,
+        use_origin: LookupOrigin,
+        name: &str,
+    ) -> Result<NameLookup<'a>, NameError> {
         use std::collections::BTreeSet;
         // たどった alias（宣言したスコープと登録名。巡回の検出用）
         let mut visited: BTreeSet<(usize, String)> = BTreeSet::new();
         let mut current = name.to_string();
         // 探索を始める位置。最初は名前を書いた位置、alias の参照先は alias を宣言した位置
-        let mut origin = self.use_origin();
+        let mut origin = use_origin;
         loop {
             let found = self.find_first_hit(&origin, &current).map_err(|error| {
                 match error {
@@ -679,7 +683,32 @@ impl<'a> ScopeResolver<'a> {
     /// 組み込み関数は値として見ない（同名の宣言が無ければ見つからない）。
     /// 巡回 alias・参照できない変数・関数（値として使えない）は `Err`。
     pub fn resolve_value(&self, name: &str) -> Result<Option<ValueBinding>, NameError> {
-        let lookup = self.lookup_name(name)?;
+        self.resolve_value_from(self.use_origin(), name)
+    }
+
+    /// このリゾルバの位置の内側にある名前空間 `nested_namespace`（現在の名前空間からの相対）に書いた、
+    /// 値の位置の名前を解決する。規則は `resolve_value` と同じ
+    ///
+    /// これから解析するスコープ（まだスコープスタックに積んでいない）の名前空間の中の名前を、外側のスコープ
+    /// から引くのに使う（constexpr の評価）。
+    pub fn resolve_value_in_nested_namespace(
+        &self,
+        nested_namespace: &[String],
+        name: &str,
+    ) -> Result<Option<ValueBinding>, NameError> {
+        let mut origin = self.use_origin();
+        origin
+            .namespace_path
+            .extend(nested_namespace.iter().cloned());
+        self.resolve_value_from(origin, name)
+    }
+
+    fn resolve_value_from(
+        &self,
+        use_origin: LookupOrigin,
+        name: &str,
+    ) -> Result<Option<ValueBinding>, NameError> {
+        let lookup = self.lookup_name(use_origin, name)?;
         match &lookup.declaration {
             None => Ok(None),
             Some(Declaration::Constexpr(value)) => Ok(Some(ValueBinding::Constexpr(*value))),
@@ -698,7 +727,7 @@ impl<'a> ScopeResolver<'a> {
     /// 組み込み関数と同名の alias は alias が優先される）。
     /// 巡回 alias・参照できない変数・変数や constexpr（呼び出せない）は `Err`。
     pub fn resolve_call(&self, name: &str) -> Result<Option<CallBinding>, NameError> {
-        let lookup = self.lookup_name(name)?;
+        let lookup = self.lookup_name(self.use_origin(), name)?;
         if let Some(kind) = BuiltinFunctionKind::convert_name_to_builtin(&lookup.name) {
             return Ok(Some(CallBinding::Builtin(kind)));
         }

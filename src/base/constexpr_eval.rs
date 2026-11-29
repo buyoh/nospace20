@@ -15,23 +15,39 @@ use crate::{
     },
 };
 
+/// ブロックのローカル変数に無い名前を引くコールバック
+///
+/// 引数は、名前と、名前を書いた位置（文字インデックス。エラーの位置に使う）。
+/// 定数ならその値、見つからなければ `Ok(None)` を返す。定数として使えない名前（実行時の変数など）や、
+/// 定数の評価のエラー（巡回参照など）は `Err` で返す。
+pub type OuterConstantLookup<'a> =
+    dyn FnMut(&str, usize) -> Result<Option<i64>, Vec<CodeParseError>> + 'a;
+
 /// constexpr ブロック評価用の環境
 ///
-/// ブロック内ローカル変数と外部 constexpr テーブルの参照を保持する。
+/// ブロック内ローカル変数と、ブロックの外の定数を引くコールバックを保持する。
 /// ブロック式のネストに対応するため、環境をスタック的に管理する。
+///
+/// バグ: 以前は評価済みの constexpr の表（`&BTreeMap<String, i64>`）を受け取っていたため、ブロックの中から
+/// 見える定数が「同じスコープの、先に評価された constexpr」だけだった（外側のスコープの constexpr や、
+/// 名前の順で後に評価される constexpr を参照できなかった）。
+/// 解決策: ブロックの外の名前はコールバックで引く。呼び出し側が、未評価の constexpr の評価や外側の
+/// スコープの探索を行う（`base` は意味解析に依存しないので、名前の探索の規則は持たない）。
 pub struct ConstexprEnv<'a> {
-    /// 外側の constexpr テーブル（読み取り専用）
-    constexpr_table: &'a BTreeMap<String, i64>,
+    /// ブロックのローカル変数に無い名前を引く
+    outer_lookup: Box<OuterConstantLookup<'a>>,
     /// ローカル変数スコープのスタック
     /// 最後の要素が現在のスコープ
     scopes: Vec<BTreeMap<String, i64>>,
 }
 
 impl<'a> ConstexprEnv<'a> {
-    /// 新しい環境を作成する
-    pub fn new(constexpr_table: &'a BTreeMap<String, i64>) -> Self {
+    /// 新しい環境を作成する。`outer_lookup` は `OuterConstantLookup` を参照
+    pub fn new(
+        outer_lookup: impl FnMut(&str, usize) -> Result<Option<i64>, Vec<CodeParseError>> + 'a,
+    ) -> Self {
         Self {
-            constexpr_table,
+            outer_lookup: Box::new(outer_lookup),
             scopes: vec![BTreeMap::new()],
         }
     }
@@ -46,16 +62,33 @@ impl<'a> ConstexprEnv<'a> {
         self.scopes.pop();
     }
 
-    /// 変数を検索する（内側のスコープから順に探索）
-    fn get_variable(&self, name: &str) -> Option<i64> {
-        // ローカル変数を内側から探索
-        for scope in self.scopes.iter().rev() {
-            if let Some(&v) = scope.get(name) {
-                return Some(v);
-            }
+    /// ローカル変数を検索する（内側のスコープから順に探索）
+    fn get_local(&self, name: &str) -> Option<i64> {
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).copied())
+    }
+
+    /// ブロックの外の定数を引く。`location` は名前を書いた位置
+    fn lookup_outer(
+        &mut self,
+        name: &str,
+        location: usize,
+    ) -> Result<Option<i64>, Vec<CodeParseError>> {
+        (self.outer_lookup)(name, location)
+    }
+
+    /// 名前の値を引く（ローカル変数 → ブロックの外の定数の順）。見つからなければ `Ok(None)`
+    fn get_variable(
+        &mut self,
+        name: &str,
+        location: usize,
+    ) -> Result<Option<i64>, Vec<CodeParseError>> {
+        match self.get_local(name) {
+            Some(value) => Ok(Some(value)),
+            None => self.lookup_outer(name, location),
         }
-        // constexpr テーブルから探索
-        self.constexpr_table.get(name).copied()
     }
 
     /// 現在のスコープに変数を宣言する
@@ -65,7 +98,7 @@ impl<'a> ConstexprEnv<'a> {
         }
     }
 
-    /// 既存の変数に代入する（最も内側のスコープで見つかったものを更新）
+    /// 既存のローカル変数に代入する（最も内側のスコープで見つかったものを更新）
     ///
     /// 戻り値: 変数が見つかって代入できた場合 `true`、見つからなかった場合 `false`
     fn assign_variable(&mut self, name: &str, value: i64) -> bool {
@@ -81,9 +114,8 @@ impl<'a> ConstexprEnv<'a> {
 
 /// constexpr 環境内で式を評価する
 ///
-/// 既存の `evaluate_constexpr_expr()` と異なり、ローカル変数を含む環境上で動作する。
-/// `evaluate_constexpr_expr()` は raw/resolved/evaluating の3テーブルを使うが、
-/// この関数は事前解決済みの `ConstexprEnv` 上で動作する。
+/// 式形式の constexpr の評価（semantic_analyzer の `ConstexprEvaluator`）と異なり、ローカル変数を含む環境上で
+/// 動作する。ローカル変数に無い名前は、環境のコールバックで引く。
 pub fn eval_constexpr_expr(
     expr: &LocatedExpression,
     env: &mut ConstexprEnv,
@@ -92,7 +124,7 @@ pub fn eval_constexpr_expr(
     match &expr.expression {
         Expression::Factor(n) => Ok(*n),
 
-        Expression::Variable(name) => env.get_variable(name).ok_or_else(|| {
+        Expression::Variable(name) => env.get_variable(name, loc)?.ok_or_else(|| {
             vec![code_parse_error!(
                 loc,
                 format!("'{}' is not defined in constexpr block", name)
@@ -284,13 +316,22 @@ fn eval_constexpr_assign(
         }
     };
 
-    // constexpr テーブルの値への代入は禁止
-    if env.constexpr_table.contains_key(name.as_str()) {
-        return Err(vec![code_parse_error!(
-            loc,
-            format!("cannot assign to constexpr constant '{}'", name)
-        )]);
-    }
+    // 代入できるのはブロックのローカル変数だけ。
+    // バグ: 以前はローカル変数より先に constexpr の表を見ていたため、constexpr と同名のローカル変数
+    // （読み出しではローカル変数が優先される）に代入できなかった。
+    // 解決策: ローカル変数を先に探し、無い場合にだけ、ブロックの外の定数かどうかでエラーを分ける
+    let Some(old) = env.get_local(name) else {
+        return Err(match env.lookup_outer(name, loc)? {
+            Some(_) => vec![code_parse_error!(
+                loc,
+                format!("cannot assign to constexpr constant '{}'", name)
+            )],
+            None => vec![code_parse_error!(
+                loc,
+                format!("'{}' is not defined in constexpr block", name)
+            )],
+        });
+    };
 
     let new_value = match op {
         Operator2::Assign => rhs_value,
@@ -299,9 +340,6 @@ fn eval_constexpr_assign(
         | Operator2::MultiplyAssign
         | Operator2::DivideAssign
         | Operator2::ModuloAssign => {
-            let old = env.get_variable(name).ok_or_else(|| {
-                vec![code_parse_error!(loc, format!("'{}' is not defined", name))]
-            })?;
             let base_op = match op {
                 Operator2::PlusAssign => Operator2::Plus,
                 Operator2::MinusAssign => Operator2::Minus,
@@ -320,12 +358,8 @@ fn eval_constexpr_assign(
         _ => unreachable!(),
     };
 
-    if !env.assign_variable(name, new_value) {
-        return Err(vec![code_parse_error!(
-            loc,
-            format!("'{}' is not defined in constexpr block", name)
-        )]);
-    }
+    let assigned = env.assign_variable(name, new_value);
+    debug_assert!(assigned, "the local variable was found by get_local");
     Ok(new_value)
 }
 

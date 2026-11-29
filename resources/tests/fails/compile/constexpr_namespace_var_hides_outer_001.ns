@@ -1,0 +1,4 @@
+# エラーケース: 名前空間の中の constexpr の式の c は、名前空間の変数 N$c を指す（名前空間の外の constexpr ではない） #
+constexpr: c(2);
+namespace: N { let: c(9); constexpr: k(c); }
+func: __main() { __puti(N$k); }

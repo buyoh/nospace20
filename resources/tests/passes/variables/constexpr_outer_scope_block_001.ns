@@ -1,0 +1,4 @@
+# ブロック形式の constexpr から、外側のスコープの constexpr を参照する #
+constexpr: A(2);
+func: f() { constexpr: B { let: t(A); t * 3; }; return: B; }
+func: __main() { __puti(f()); __putc(10); }

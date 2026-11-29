@@ -39,7 +39,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use alias::collect_alias_map;
 use analysis_tables::AnalysisTables;
-use constexpr::collect_constexpr_table;
+use constexpr::{collect_constexpr_table, ScopeNameSource};
 use return_analysis::{guarantees_return, has_return_statement};
 use scope::{FunctionIndex, Identifier, ScopeBuilder, ScopeResolver, ScopeType};
 use struct_resolver::collect_struct_declarations;
@@ -170,7 +170,7 @@ fn analyze_internal_with_parent(
         }
     }
 
-    // 3パス解析 → 4パス解析（Pass 0 を追加）
+    // パス0: import の解決
     let mut import_bundle = collect_import_bundle(statements)?;
     if let Some(parent) = parent_resolver {
         for (ns, member_map) in &parent.import_table {
@@ -183,8 +183,6 @@ fn analyze_internal_with_parent(
         }
     }
 
-    // パス0: constexpr 定義の収集・評価
-    let constexpr_table_temp = collect_constexpr_table(statements, &import_bundle.import_table)?;
     // パス0: alias（識別子エイリアス）定義の収集
     let mut alias_map_temp = collect_alias_map(statements)?;
     // NOTE: 防御的な検査。collect_import_bundle が同じ名前空間の直接のメンバー（alias を含む）との
@@ -225,6 +223,16 @@ fn analyze_internal_with_parent(
     // 同じスコープの constexpr・alias と、変数（引数を含む）・関数・他の constexpr・alias の重複を検査する
     // （関数の本体の constexpr・alias にはテンプレートの alias パラメータ・自己再帰用に挿入されたものを含む）
     name_conflict::check_same_scope_name_conflicts(statements, &scope.identifier_map)?;
+
+    // constexpr 定義の収集・評価
+    // constexpr の式に書いた名前は、式の中の名前と同じ規則（スコープ優先）で引く。同じスコープの変数・関数が
+    // 外側の constexpr を隠すことを判定するため、変数・関数の登録（パス 1b・1c）の後に評価する
+    // （以前はパス 0 で、同じスコープの constexpr だけを見て評価していた）
+    let constexpr_table_temp = collect_constexpr_table(
+        statements,
+        &import_bundle.import_table,
+        &ScopeNameSource::new(&alias_map_temp, &scope.identifier_map, parent_resolver),
+    )?;
 
     // 変数名からインデックスへのマッピングを先に構築（resolver で使用）
     // 配列サイズを考慮したスロットインデックスを使用

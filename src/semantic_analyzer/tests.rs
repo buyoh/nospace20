@@ -1585,3 +1585,133 @@ fn test_circular_alias_across_scopes_is_detected() {
         "a );",
     );
 }
+
+/// constexpr の評価のテスト用の `ConstexprNameSource`（同じスコープ・外側のスコープの名前を表で差し替える）
+struct StubConstexprNames {
+    /// 同じスコープの登録名 → 引いた結果
+    same_scope: BTreeMap<String, fn() -> constexpr::SameScopeName>,
+    /// 外側のスコープの（名前空間, 名前）→ 引いた結果
+    outer: BTreeMap<(String, String), fn() -> constexpr::OuterName>,
+}
+
+impl constexpr::ConstexprNameSource for StubConstexprNames {
+    fn lookup_same_scope(&self, registered_name: &str) -> constexpr::SameScopeName {
+        self.same_scope
+            .get(registered_name)
+            .map_or(constexpr::SameScopeName::NotFound, |make| make())
+    }
+
+    fn lookup_outer(&self, namespace: &[String], name: &str) -> constexpr::OuterName {
+        self.outer
+            .get(&(namespace.join("$"), name.to_string()))
+            .map_or(constexpr::OuterName::NotFound, |make| make())
+    }
+}
+
+/// ソースの文の列の constexpr を、スタブの名前の探索で評価する
+fn evaluate_constexprs_with_stub(
+    source: &str,
+    names: &StubConstexprNames,
+) -> Result<BTreeMap<String, i64>, Vec<CodeParseError>> {
+    let tokens = crate::parse_to_tokens(&source.to_string()).expect("tokenize failed");
+    let tree = crate::parse_to_tree(&tokens).expect("parse failed");
+    constexpr::collect_constexpr_table(&tree, &BTreeMap::new(), names)
+}
+
+#[test]
+fn test_constexpr_lookup_order_same_scope_then_outer() {
+    use constexpr::{OuterName, SameScopeName};
+    let mut names = StubConstexprNames {
+        same_scope: BTreeMap::new(),
+        outer: BTreeMap::new(),
+    };
+    // 外側のスコープ: A = 10、B = 20、名前空間 N から見た K = 7
+    names
+        .outer
+        .insert((String::new(), "A".to_string()), || OuterName::Constant(10));
+    names
+        .outer
+        .insert((String::new(), "B".to_string()), || OuterName::Constant(20));
+    names.outer.insert(("N".to_string(), "K".to_string()), || {
+        OuterName::Constant(7)
+    });
+    // 同じスコープ: alias P → A
+    names
+        .same_scope
+        .insert("P".to_string(), || SameScopeName::Alias("A".to_string()));
+
+    // 同じスコープの constexpr B（= 1）は、外側の B（= 20）より先に見つかる。A は外側、P は alias 経由で外側の A。
+    // 名前空間 N の中の K は、名前空間 N を付けて外側に問い合わせる
+    let table = evaluate_constexprs_with_stub(
+        "constexpr: B(1); constexpr: C(A + B); constexpr: D { P * 2; }; namespace: N { constexpr: E(K); }",
+        &names,
+    )
+    .expect("evaluation failed");
+    assert_eq!(table.get("C"), Some(&11));
+    assert_eq!(table.get("D"), Some(&20));
+    assert_eq!(table.get("N$E"), Some(&7));
+}
+
+#[test]
+fn test_constexpr_same_scope_variable_is_not_constant_even_if_outer_constexpr_exists() {
+    use constexpr::{OuterName, SameScopeName};
+    let mut names = StubConstexprNames {
+        same_scope: BTreeMap::new(),
+        outer: BTreeMap::new(),
+    };
+    // 同じスコープの変数 c が、外側の constexpr c を隠す（外側には問い合わせない）
+    names
+        .same_scope
+        .insert("c".to_string(), || SameScopeName::NotConstant);
+    names
+        .outer
+        .insert((String::new(), "c".to_string()), || OuterName::Constant(5));
+    names
+        .outer
+        .insert((String::new(), "v".to_string()), || OuterName::NotConstant);
+    names.outer.insert((String::new(), "e".to_string()), || {
+        OuterName::Error("lookup error".to_string())
+    });
+
+    let message_of = |source: &str| {
+        evaluate_constexprs_with_stub(source, &names)
+            .expect_err("evaluation must fail")
+            .iter()
+            .map(|e| e.message.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert_eq!(
+        message_of("constexpr: k(c);"),
+        "'c' is not a compile-time constant"
+    );
+    // 外側の変数も定数ではない。見つからない名前は、式形式・ブロック形式でメッセージが違う
+    assert_eq!(
+        message_of("constexpr: k(v);"),
+        "'v' is not a compile-time constant"
+    );
+    assert_eq!(
+        message_of("constexpr: k(u);"),
+        "'u' is not a compile-time constant"
+    );
+    assert_eq!(
+        message_of("constexpr: k { u; };"),
+        "'u' is not defined in constexpr block"
+    );
+    // 外側の探索のエラー（参照できない変数など）は、そのメッセージで報告する
+    assert_eq!(message_of("constexpr: k(e);"), "lookup error");
+}
+
+#[test]
+fn test_constexpr_failed_definition_is_not_reported_as_circular() {
+    // 評価に失敗した constexpr を別の constexpr から参照しても、巡回参照とは報告しない
+    let names = StubConstexprNames {
+        same_scope: BTreeMap::new(),
+        outer: BTreeMap::new(),
+    };
+    let errors = evaluate_constexprs_with_stub("constexpr: A(1 / 0); constexpr: B(A + 1);", &names)
+        .expect_err("evaluation must fail");
+    assert!(errors
+        .iter()
+        .all(|e| e.message.contains("division by zero")));
+}

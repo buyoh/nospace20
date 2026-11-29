@@ -1,0 +1,6 @@
+# constexpr の式から、alias を経由して constexpr を参照する（外側の alias・同じスコープの alias） #
+constexpr: A(4);
+alias: B(A);
+func: f() { constexpr: C(B + 1); return: C; }
+func: g() { alias: D(A); constexpr: E(D * 2); return: E; }
+func: __main() { __puti(f()); __puti(g()); __putc(10); }

@@ -1,0 +1,6 @@
+{
+  "type": "compile_error",
+  "contains": [
+    "not a compile-time constant"
+  ]
+}

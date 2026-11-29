@@ -1,0 +1,6 @@
+# 関数の本体の名前空間の中の constexpr から、外側のスコープの constexpr を参照する #
+constexpr: A(4);
+func: f() { namespace: N { constexpr: k(A * 2); } return: N$k; }
+namespace: P { constexpr: a(5); }
+namespace: Q { import: P; func: g() { constexpr: k(a + 1); return: k; } }
+func: __main() { __puti(f()); __puti(Q$g()); __putc(10); }

@@ -1,0 +1,6 @@
+{
+  "type": "compile_error",
+  "contains": [
+    "cannot assign to constexpr constant"
+  ]
+}

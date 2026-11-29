@@ -1,0 +1,4 @@
+# エラーケース: constexpr ブロックの中で constexpr に代入する #
+constexpr: A(2);
+constexpr: B { A = 3; A; };
+func: __main() { __puti(B); }

@@ -1,0 +1,10 @@
+# ブロック形式の constexpr から、名前の順で後になる同じスコープの constexpr を参照する #
+func: __main() {
+  constexpr: Z(2);
+  constexpr: B { Z * 3; };
+  constexpr: A { B + Y; };
+  constexpr: Y { 1; };
+  __puti(B);
+  __puti(A);
+  __putc(10);
+}

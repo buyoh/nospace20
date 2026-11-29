@@ -1,0 +1,4 @@
+# 名前空間の中の constexpr の式は、名前空間の constexpr を、名前空間の外の同名の constexpr より先に見つける #
+constexpr: x(1);
+namespace: N { constexpr: x(2); constexpr: y(x); }
+func: __main() { __puti(N$y); __putc(10); }

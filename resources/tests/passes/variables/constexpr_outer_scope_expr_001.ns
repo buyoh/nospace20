@@ -1,0 +1,9 @@
+# 関数の本体の constexpr の式から、外側のスコープの constexpr を参照する #
+constexpr: A(1);
+func: f() { constexpr: B(A + 1); return: B; }
+func: __main() {
+  { constexpr: C(A + 10); { constexpr: D(C * 2); __puti(D); }; };
+  __putc(32);
+  __puti(f());
+  __putc(10);
+}

@@ -1,0 +1,5 @@
+# テンプレートの constexpr パラメータに、外側の constexpr の識別子を渡す #
+constexpr: K(10);
+func: add_n(x), alias: constexpr: n { return: x + n; }
+alias: add_k(add_n, K);
+func: __main() { __puti(add_k(3)); __putc(10); }

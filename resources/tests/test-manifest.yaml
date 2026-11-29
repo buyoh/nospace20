@@ -2918,3 +2918,74 @@ tests:
     type: compile_error
     path: static_init_alias_to_local_001
     comment: "Error: a static initializer uses an alias of a non-static variable outside the initializer"
+
+  # scope-first-name-lookup 02: constexpr evaluation looks up names scope-first (outer scopes, aliases)
+  - name: test_variables_constexpr_outer_scope_expr_001
+    type: success_io
+    path: variables/constexpr_outer_scope_expr_001
+    comment: "A constexpr expression in a function body refers to a root constexpr (was not a compile-time constant)"
+
+  - name: test_variables_constexpr_outer_scope_block_001
+    type: success_io
+    path: variables/constexpr_outer_scope_block_001
+    comment: "A constexpr block in a function body refers to a root constexpr (was not defined in constexpr block)"
+
+  - name: test_template_functions_constexpr_param_outer_ident_001
+    type: success_io
+    path: template_functions/constexpr_param_outer_ident_001
+    comment: "A constexpr parameter of a template receives the identifier of an outer constexpr (was not a compile-time constant)"
+
+  - name: test_variables_constexpr_block_forward_ref_001
+    type: success_io
+    path: variables/constexpr_block_forward_ref_001
+    comment: "A constexpr block refers to a constexpr of the same scope that is evaluated after it in name order"
+
+  - name: test_variables_constexpr_via_outer_alias_001
+    type: success_io
+    path: variables/constexpr_via_outer_alias_001
+    comment: "A constexpr expression refers to an outer constexpr through an alias (outer alias and same-scope alias)"
+
+  - name: test_namespace_constexpr_outer_scope_001
+    type: success_io
+    path: namespace/constexpr_outer_scope_001
+    comment: "A constexpr in a namespace of a function body refers to a root constexpr, and to a constexpr imported by the enclosing namespace"
+
+  - name: test_namespace_constexpr_prefers_own_namespace_001
+    type: success_io
+    path: namespace/constexpr_prefers_own_namespace_001
+    comment: "A constexpr expression in a namespace finds the constexpr of its namespace before the one outside (the outer one used to win)"
+
+  - name: test_variables_constexpr_block_local_shadows_constexpr_001
+    type: success_io
+    path: variables/constexpr_block_local_shadows_constexpr_001
+    comment: "A local variable of a constexpr block with the name of a constexpr can be assigned"
+
+  - name: test_compile_error_constexpr_same_scope_var_hides_outer_001
+    type: compile_error
+    path: constexpr_same_scope_var_hides_outer_001
+    comment: "Error: a constexpr expression refers to a variable of its scope that hides an outer constexpr"
+
+  - name: test_compile_error_constexpr_outer_func_name_001
+    type: compile_error
+    path: constexpr_outer_func_name_001
+    comment: "Error: a constexpr expression refers to an outer function"
+
+  - name: test_compile_error_constexpr_block_circular_001
+    type: compile_error
+    path: constexpr_block_circular_001
+    comment: "Error: constexpr blocks of the same scope refer to each other"
+
+  - name: test_compile_error_constexpr_block_assign_constexpr_001
+    type: compile_error
+    path: constexpr_block_assign_constexpr_001
+    comment: "Error: assignment to a constexpr in a constexpr block"
+
+  - name: test_compile_error_constexpr_block_assign_outer_constexpr_001
+    type: compile_error
+    path: constexpr_block_assign_outer_constexpr_001
+    comment: "Error: assignment to a constexpr of an outer scope in a constexpr block"
+
+  - name: test_compile_error_constexpr_namespace_var_hides_outer_001
+    type: compile_error
+    path: constexpr_namespace_var_hides_outer_001
+    comment: "Error: a constexpr expression in a namespace refers to a variable of the namespace that hides a constexpr outside"

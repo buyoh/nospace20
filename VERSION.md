@@ -18,6 +18,9 @@ MINOR
 
 PATCH
 
+- Language: A constexpr expression, a constexpr block and a constexpr parameter of a template can refer to a constexpr of an outer scope, also through an alias (e.g. `constexpr: A(1); func: f() { constexpr: B(A + 1); }`, `alias: add_k(add_n, K);`; was `'A' is not a compile-time constant` / `is not defined in constexpr block`). The names are looked up by the same rule as in expressions: a variable or a function found first (e.g. a variable of the same scope hiding an outer constexpr) is `not a compile-time constant`
+- Language: A constexpr block can refer to any constexpr of the same scope regardless of the names (previously only to the ones evaluated before it in name order), and a local variable of the block with the name of a constexpr can be assigned
+- Language: A constexpr expression in a namespace finds a constexpr of its own namespace before one of the same name outside the namespace (`constexpr: x(1); namespace: N { constexpr: x(2); constexpr: y(x); }`: `N$y` is 2, was 1)
 - Language: A chain of aliases inside a namespace (e.g. `namespace: N { let: x(3); alias: b(x); alias: a(b); }`) no longer fails with `undefined variable`
 - Language: A local variable is found before an imported alias of the same name (previously the imported alias won)
 - Language: An alias in a namespace can be used by its qualified name from outside the namespace also when its target is written without the namespace (e.g. `namespace: M { let: y(4); alias: p(y); }` and `M$p`; was `undefined variable`)

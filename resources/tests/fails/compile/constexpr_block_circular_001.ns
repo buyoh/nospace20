@@ -1,0 +1,4 @@
+# エラーケース: ブロック形式の constexpr の巡回参照 #
+constexpr: A { B; };
+constexpr: B { A; };
+func: __main() { __puti(A); }

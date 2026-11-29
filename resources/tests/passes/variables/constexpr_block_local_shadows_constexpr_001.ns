@@ -1,0 +1,4 @@
+# constexpr ブロックのローカル変数は、同名の constexpr を隠す（代入もローカル変数に行う） #
+constexpr: A(2);
+constexpr: B { let: A(1); A = 3; A += 4; A; };
+func: __main() { __puti(B); __puti(A); __putc(10); }
