@@ -2,10 +2,14 @@
 
 set -eu
 
-# Usage: deploy-webstatic-to-git.sh [--workflow]
+# Usage: deploy-webstatic-to-git.sh [--workflow | --testing <dir>]
 #   webui を clone してビルドし、dist を deploy ブランチへ commit して push する。
 #   --workflow: CI 用。commit までで push しない（push は workflow 側の ad-m/github-push-action が行う）。
 #               ローカル手動実行では指定しない。
+#   --testing <dir>: 動作確認用。git の初期化・ブランチ変更・commit・push を一切行わず、
+#                    ビルド生成物 (dist の中身) を <dir> に配置するだけ。<dir> が無ければ作成する。
+#                    <dir> 内の既存ファイルは削除しない（上書きのみ）。必要なら事前に空にすること。
+#                    --workflow と同時に指定できない。
 # このスクリプトは認証情報を扱わない（外部コードを実行するため、トークンを環境に渡してはならない）。
 # GIT_REPO_WEBUI_REF: webui の clone 対象（ブランチ/タグ）。再現性のためタグの指定を推奨。
 
@@ -17,12 +21,44 @@ GIT_REPO_WEBUI_BRANCH="${GIT_REPO_WEBUI_REF:-main}"
 
 GIT_REPO_NOSPACE20_DEPLOY_BRANCH="deploy-webui"
 
+usage() {
+  echo "Usage: $0 [--workflow | --testing <dir>]" >&2
+  exit 1
+}
+
 SKIP_PUSH=0
-case "${1:-}" in
-  "") ;;
-  --workflow) SKIP_PUSH=1 ;;
-  *) echo "Usage: $0 [--workflow]" >&2; exit 1 ;;
-esac
+# --testing の出力先ディレクトリ。空なら通常のデプロイ (commit/push) を行う
+TESTING_OUTPUT_DIR=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --workflow) SKIP_PUSH=1 ;;
+    --testing)
+      if [ $# -lt 2 ] || [ -z "$2" ]; then
+        echo "Error: --testing requires a directory argument" >&2
+        usage
+      fi
+      case "$2" in
+        -*) echo "Error: --testing requires a directory argument, got option: $2" >&2; usage ;;
+      esac
+      # 後続処理で cd するため、呼び出し元のカレントディレクトリ基準で絶対パス化しておく
+      TESTING_OUTPUT_DIR="$(realpath -m "$2")"
+      shift
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
+
+if [ "$SKIP_PUSH" -eq 1 ] && [ -n "$TESTING_OUTPUT_DIR" ]; then
+  echo "Error: --workflow and --testing cannot be specified together" >&2
+  usage
+fi
+
+# ビルドは時間がかかるため、出力先の不備はビルド前に検出する
+if [ -n "$TESTING_OUTPUT_DIR" ] && [ -e "$TESTING_OUTPUT_DIR" ] && [ ! -d "$TESTING_OUTPUT_DIR" ]; then
+  echo "Error: --testing target exists and is not a directory: $TESTING_OUTPUT_DIR" >&2
+  exit 1
+fi
 
 SCRIPT_DIR="$(realpath "$(dirname "$0")")"
 REPO_ROOT_DIR="$(realpath "$SCRIPT_DIR/../..")"
@@ -91,5 +127,16 @@ do_commit_and_push() {
   git push -f origin "$GIT_REPO_NOSPACE20_DEPLOY_BRANCH"
 }
 
+# ビルド生成物を指定ディレクトリに配置するだけ (git 操作は行わない)
+do_place_for_testing() {
+  mkdir -p "$TESTING_OUTPUT_DIR"
+  cp -r "$TMP_DIR/webui/dist/." "$TESTING_OUTPUT_DIR/"
+  echo "--testing: placed build artifacts in $TESTING_OUTPUT_DIR"
+}
+
 do_build
-do_commit_and_push
+if [ -n "$TESTING_OUTPUT_DIR" ]; then
+  do_place_for_testing
+else
+  do_commit_and_push
+fi
