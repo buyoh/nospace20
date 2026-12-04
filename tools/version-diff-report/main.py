@@ -15,13 +15,22 @@ if sys.version_info < (3, 10):
 import argparse  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-DEFAULT_WORK_DIR = Path("tmp/version-diff-report")
+DEFAULT_WORK_DIR = Path("reports/version-diff/var")
+# 公開用（コミットしてデプロイでコピーする）HTML の出力先。WIP のペアは含めない
+DEFAULT_PUBLISH_DIR = Path("reports/version-diff")
+# deploy-webstatic-to-git.sh が web にコピーするディレクトリ（var/ の下を除く）
+REPORTS_ROOT = Path("reports")
 DESCRIPTION = """\
 Report how the results of resources/tests change between adjacent release tags.
 
 For each adjacent pair of tags (vX.Y.Z), the tests added, modified or deleted in
 resources/tests are run with the nospace20 / whitespace20 of both versions.
 'collect' writes the results as JSON, 'render' generates HTML from the JSON.
+
+The HTML goes to reports/version-diff (committed and published) without the
+working tree pair. With --include-wip (render, all) it goes to <work-dir>/report
+instead, and an output directory that is published (under reports/, outside var/)
+is rejected.
 """
 
 
@@ -42,7 +51,9 @@ def _build_parser() -> argparse.ArgumentParser:
             help="collect only this adjacent pair (repeatable, e.g. v4.1.0..v4.2.0). default: all",
         )
         p.add_argument(
-            "--include-wip", action="store_true", help="add the pair <latest tag>..wip (working tree)"
+            "--include-wip",
+            action="store_true",
+            help="add the pair <latest tag>..wip (working tree)",
         )
         p.add_argument(
             "--work-dir",
@@ -65,7 +76,12 @@ def _build_parser() -> argparse.ArgumentParser:
         p.add_argument("--data-dir", type=Path, help=help_text)
 
     def render_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--out", type=Path, help="HTML output directory (default: <work-dir>/report)")
+        p.add_argument(
+            "--out",
+            type=Path,
+            help=f"HTML output directory (default: {DEFAULT_PUBLISH_DIR}; "
+            "with --include-wip: <work-dir>/report)",
+        )
 
     p_collect = sub.add_parser("collect", help="build, run and write the JSON data")
     collect_options(p_collect)
@@ -74,6 +90,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_render = sub.add_parser("render", help="generate the HTML report from the JSON data")
     p_render.add_argument("--work-dir", type=Path, help=f"(default: {DEFAULT_WORK_DIR})")
     data_option(p_render, "JSON input directory (default: <work-dir>/data)")
+    p_render.add_argument(
+        "--include-wip",
+        action="store_true",
+        help="include the <latest tag>..wip pair of the data; the HTML goes to <work-dir>/report",
+    )
     render_options(p_render)
 
     p_all = sub.add_parser("all", help="collect, then render")
@@ -118,7 +139,7 @@ def run_collect(args: argparse.Namespace, root: Path, work_dir: Path, data_dir: 
         sys.exit(f"error: {e}")
 
 
-def run_render(data_dir: Path, out_dir: Path) -> None:
+def run_render(data_dir: Path, out_dir: Path, include_wip: bool) -> None:
     try:
         from render.html_index import render_index
         from render.html_pair import render_pair
@@ -129,10 +150,13 @@ def run_render(data_dir: Path, out_dir: Path) -> None:
         sys.exit("error: Jinja2 is not installed; run tools/version-diff-report/run.sh render")
     from render.display import pair_html_name
     from render.loader import load_index, load_pair
+    from render.selection import without_wip
     from report_schema.codec import SchemaDecodeError, SchemaVersionError
 
     try:
         index = load_index(data_dir)
+        if not include_wip:
+            index = without_wip(index)
         pairs = [load_pair(data_dir, p.file) for p in index.pairs]
     except (OSError, ValueError, SchemaVersionError, SchemaDecodeError) as e:
         sys.exit(f"error: cannot read {data_dir}: {e}")
@@ -154,10 +178,26 @@ def main(argv: list[str] | None = None) -> None:
     # 作業ディレクトリのパスは <work> に置き換えて表示するので、絶対パスにしておく
     work_dir = (args.work_dir or root / DEFAULT_WORK_DIR).resolve()
     data_dir = (args.data_dir or work_dir / "data").resolve()
+    out_dir = None
+    if args.command in ("render", "all"):
+        # 出力先の誤りで長い収集を無駄にしないよう、collect の前に検査する
+        from render.output_dir import OutDirError, resolve_out_dir
+
+        out = args.out.resolve() if args.out else None
+        try:
+            out_dir = resolve_out_dir(
+                out,
+                args.include_wip,
+                work_dir,
+                (root / DEFAULT_PUBLISH_DIR).resolve(),
+                (root / REPORTS_ROOT).resolve(),
+            )
+        except OutDirError as e:
+            sys.exit(f"error: {e}")
     if args.command in ("collect", "all"):
         run_collect(args, root, work_dir, data_dir)
     if args.command in ("render", "all"):
-        run_render(data_dir, (args.out or work_dir / "report").resolve())
+        run_render(data_dir, out_dir, args.include_wip)
 
 
 if __name__ == "__main__":

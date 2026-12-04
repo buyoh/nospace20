@@ -1,4 +1,4 @@
-"""作業ディレクトリ（既定 tmp/version-diff-report）の中のパスの決め方。"""
+"""作業ディレクトリ（既定 reports/version-diff/var）の中のパスの決め方。"""
 
 from __future__ import annotations
 

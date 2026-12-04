@@ -15,11 +15,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterator, Protocol
 
+from report_schema.model import WIP_VERSION_NAME
+
 from .build_cache import BuildCache, DirectoryBuildCache, NoBuildCache
 from .git_repo import GitRepo
 from .workdir import WorkDir
-
-WIP_LABEL = "wip"
 
 
 @dataclass(frozen=True)
@@ -135,7 +135,7 @@ class WorkTreeRevision:
 
     @property
     def label(self) -> str:
-        return WIP_LABEL
+        return WIP_VERSION_NAME
 
     @property
     def commit(self) -> str:
@@ -161,7 +161,7 @@ class WorkTreeRevision:
 
     @contextlib.contextmanager
     def build_dirs(self, work: WorkDir) -> Iterator[BuildDirs]:
-        yield BuildDirs(self._root, work.target(WIP_LABEL))
+        yield BuildDirs(self._root, work.target(WIP_VERSION_NAME))
 
     def build_cache(self, work: WorkDir) -> BuildCache:
         return NoBuildCache()

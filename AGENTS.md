@@ -19,6 +19,10 @@ README.md には実行方法・ビルド方法が記載されている。これ�
 
 ```
 examples/          # Rust のサンプルコード (ws_profiler など)
+reports/           # 統計・レポートの生成物（コミットし、deploy-webstatic-to-git.sh で web に公開）
+  index.md         # 各レポートへのリンク
+  profile/         # プロファイルレポート (tools/ci/update-profile-reports.sh)
+  version-diff/    # バージョン間テスト差分レポート。var/ は作業用（gitignore、ビルドキャッシュを含む）
 resources/
   tests/           # nospace のlargeテストケース (test-manifest.yaml で定義)
     passes/        # 成功するテストケース (.ns + .check.json)

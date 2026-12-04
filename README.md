@@ -105,12 +105,13 @@ For each pair, the tests added, modified or deleted in `resources/tests` are run
 # Requires Python 3.10+. run.sh creates tools/version-diff-report/.venv on the first run.
 tools/version-diff-report/run.sh all                          # all adjacent pairs
 tools/version-diff-report/run.sh all --pair v4.1.0..v4.2.0    # one pair
-tools/version-diff-report/run.sh all --include-wip            # also <latest tag> → working tree
+tools/version-diff-report/run.sh all --include-wip            # also <latest tag> → working tree (HTML goes to reports/version-diff/var/report/)
 tools/version-diff-report/run.sh --help
 ```
 
-- JSON data: `tmp/version-diff-report/data/` (`collect`), HTML report: `tmp/version-diff-report/report/index.html` (`render`)
-- Each tag is built once (debug profile) and its binaries are cached in `tmp/version-diff-report/bin/`
+- HTML report: `reports/version-diff/index.html` (`render`; committed and published, without the working tree pair)
+- JSON data: `reports/version-diff/var/data/` (`collect`; `reports/version-diff/var/` is the git-ignored work directory)
+- Each tag is built once (debug profile) and its binaries are cached in `reports/version-diff/var/bin/`
 - Unit tests: `tools/version-diff-report/.venv/bin/python -m unittest discover -s tools/version-diff-report/tests -t tools/version-diff-report` (run `tools/version-diff-report/run.sh --help` once first, so that the venv has the dependencies)
 
 ## docs

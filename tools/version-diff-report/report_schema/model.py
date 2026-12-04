@@ -13,6 +13,9 @@ SCHEMA_VERSION = 1
 # テキストのフィールド 1 つあたりの上限（UTF-8 のバイト数）
 TEXT_LIMIT_BYTES = 64 * 1024
 
+# 作業ツリー（--include-wip）の側のバージョン名
+WIP_VERSION_NAME = "wip"
+
 
 @dataclass(frozen=True)
 class Verdict:
@@ -173,7 +176,7 @@ class CliInfo:
 class VersionInfo:
     """比較の一方のバージョン"""
 
-    name: str  # タグ名。WIP は "wip"
+    name: str  # タグ名。WIP は WIP_VERSION_NAME
     commit: str
     date: str
     build: BuildInfo

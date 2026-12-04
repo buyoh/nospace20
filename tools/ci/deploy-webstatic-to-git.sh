@@ -4,6 +4,11 @@ set -eu
 
 # Usage: deploy-webstatic-to-git.sh [--workflow | --testing <dir>]
 #   webui を clone してビルドし、dist を deploy ブランチへ commit して push する。
+#   リポジトリの reports/ にある作成済みのレポート (*.html, *.md) を dist/reports/ に同じ相対パスで含める。
+#   レポートはここでは生成しない。作業ツリーにあるものをコピーし (CI ではコミット済みのもの)、無いものはコピーしない。
+#   各レポートの var/ (作業用) は含めない。
+#   reports/index.md は GitHub Pages (deploy-webui ブランチからの配信、Jekyll) で HTML に変換される前提。
+#   dist に .nojekyll が入ったり、配信方式を Actions に変えたりすると変換されない。
 #   --workflow: CI 用。commit までで push しない（push は workflow 側の ad-m/github-push-action が行う）。
 #               ローカル手動実行では指定しない。
 #   --testing <dir>: 動作確認用。git の初期化・ブランチ変更・commit・push を一切行わず、
@@ -65,6 +70,8 @@ REPO_ROOT_DIR="$(realpath "$SCRIPT_DIR/../..")"
 
 TMP_DIR="$REPO_ROOT_DIR/target/tmp_webui_deploy"
 
+REPORTS_DIR="$REPO_ROOT_DIR/reports"
+
 # -------------------------------------
 
 do_build() {
@@ -102,6 +109,36 @@ EOL
   fi
 }
 
+# 作成済みのレポートを dist/reports/ にコピーする。
+# レポートの HTML は外部ファイル (css/js など) を参照しない前提で、*.html と *.md だけをコピーする。
+# レポートが外部ファイルを参照するようになったら、コピーする拡張子を追加すること。
+do_copy_reports() {
+  if [ ! -d "$REPORTS_DIR" ]; then
+    echo "reports: $REPORTS_DIR not found, skip"
+    return 0
+  fi
+
+  local dest_dir="$TMP_DIR/webui/dist/reports"
+  if [ -e "$dest_dir" ]; then
+    echo "Error: webui dist already contains reports/: $dest_dir" >&2
+    exit 1
+  fi
+
+  # find の失敗を set -e で検出するため、プロセス置換ではなく一度ファイルに書き出す
+  local list_file="$TMP_DIR/reports-files.list"
+  (cd "$REPORTS_DIR" && find . -type d -name var -prune -o -type f \( -name '*.html' -o -name '*.md' \) -print0) \
+    > "$list_file"
+
+  local count=0
+  local rel
+  while IFS= read -r -d '' rel; do
+    mkdir -p "$dest_dir/$(dirname "$rel")"
+    cp -- "$REPORTS_DIR/$rel" "$dest_dir/$rel"
+    count=$((count + 1))
+  done < "$list_file"
+  echo "reports: copied $count files"
+}
+
 do_commit_and_push() {
   cd "$TMP_DIR"
   rm -rf deploy
@@ -135,6 +172,7 @@ do_place_for_testing() {
 }
 
 do_build
+do_copy_reports
 if [ -n "$TESTING_OUTPUT_DIR" ]; then
   do_place_for_testing
 else
