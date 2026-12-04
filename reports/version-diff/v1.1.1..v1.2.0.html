@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v1.1.1 → v1.2.0</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de; --panel: #f6f8fa;
+  --pass: #1a7f37; --fail: #cf222e; --na: #8c959f; --warn: #9a6700; --link: #0969da;
+  --add-bg: #dafbe1; --del-bg: #ffebe9; --hunk: #8250df;
+  --chip-bg: #eaeef2; --chip-on: #0969da; --chip-on-fg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --border: #30363d; --panel: #161b22;
+    --pass: #3fb950; --fail: #f85149; --na: #6e7681; --warn: #d29922; --link: #4493f8;
+    --add-bg: #12261e; --del-bg: #25171c; --hunk: #a371f7;
+    --chip-bg: #21262d; --chip-on: #1f6feb; --chip-on-fg: #ffffff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1200px; padding: 16px; background: var(--bg); color: var(--fg);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+a { color: var(--link); }
+h1 { font-size: 22px; margin: 8px 0; }
+h2 { font-size: 17px; margin: 24px 0 8px; }
+.muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pass { color: var(--pass); } .fail { color: var(--fail); } .na { color: var(--na); }
+.weak { opacity: 0.6; }
+.failed { color: var(--fail); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chip { border: 1px solid var(--border); background: var(--chip-bg); color: var(--fg);
+  border-radius: 12px; padding: 2px 10px; cursor: pointer; font: inherit; }
+.chip.on { background: var(--chip-on); color: var(--chip-on-fg); border-color: var(--chip-on); }
+.badge { display: inline-block; border: 1px solid var(--border); border-radius: 8px; padding: 0 6px;
+  font-size: 12px; color: var(--muted); margin-left: 6px; }
+.legend { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px;
+  margin: 8px 0; font-size: 13px; }
+details.test { border-bottom: 1px solid var(--border); }
+details.test > summary { display: grid; grid-template-columns: 56px 100px 1fr 110px 190px 190px;
+  gap: 8px; padding: 4px 0; cursor: pointer; list-style: none; }
+details.test > summary::-webkit-details-marker { display: none; }
+.head-row { display: grid; grid-template-columns: 56px 100px 1fr 110px 190px 190px; gap: 8px;
+  color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); padding: 4px 0; }
+.path { overflow-wrap: anywhere; }
+.body { padding: 8px 0 16px 16px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.box { border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: var(--panel); min-width: 0; }
+.box h4 { margin: 0 0 6px; font-size: 13px; }
+pre { margin: 4px 0; padding: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+  overflow-x: auto; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+pre.diff span { display: block; }
+pre.diff .add { background: var(--add-bg); } pre.diff .del { background: var(--del-bg); }
+pre.diff .hunk { color: var(--hunk); } pre.diff .hdr { color: var(--muted); }
+.omit { color: var(--warn); }
+.label { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.hidden { display: none !important; }
+@media (max-width: 800px) {
+  details.test > summary, .head-row { grid-template-columns: 50px 1fr; }
+  .cols { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<h1>v1.1.1 → v1.2.0</h1>
+<p><span title="compiler: mode-compile / vm: unbounded">v1.1.1 <span class="muted">(e52bc6a, 2026-03-12)</span></span> → <span title="compiler: mode-compile / vm: unbounded">v1.2.0 <span class="muted">(87eac5f, 2026-03-12)</span></span></p>
+<div class="chips">
+<button class="chip" data-axis="kind" data-value="added">+add 13</button>
+<button class="chip" data-axis="kind" data-value="modified">~mod 0</button>
+<button class="chip" data-axis="kind" data-value="deleted">-del 0</button>
+</div>
+<div class="chips">
+<button class="chip" data-axis="cls" data-value="now_passes">now passes 10</button>
+<button class="chip" data-axis="cls" data-value="now_fails">now fails 0</button>
+<button class="chip" data-axis="cls" data-value="changed">changed 3</button>
+<button class="chip" data-axis="cls" data-value="same">same 0</button>
+<button class="chip" data-axis="cls" data-value="error">error 0</button>
+</div>
+<details><summary>Release notes (VERSION.md "## 1.2.0" at v1.2.0)</summary><pre class="out">tag: v1.2.0
+
+- Add `import:` feature that is similar to `using namespace` in C++ and `include` in Ruby.
+</pre></details>
+<div class="legend">✓ pass / ✗ fail / – not applicable (build failed). △ marks a test whose expectation does not hold on the CLI path even with its own version (self-check failed); its pass/fail flips are reported as <b>changed</b>, not as now passes / now fails. "unverified" lists expectations the CLI cannot check (e.g. the phase of a syntax error; semantic errors also pass as syntax errors).</div>
+<h2>Tests</h2>
+<div class="head-row"><span>Kind</span><span>Behavior</span><span>Test</span><span>Type</span><span>v1.1.1</span><span>v1.2.0</span></div>
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">fails/compile/import-collision</span><span>compile_error</span><span><span class="fail" title="missing keyword &#39;n1&#39;">✗ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/import-collision</b> (added) <span class="muted">name: test_import_compile_error_collision</span><br><span class="muted">comment: エラー: import した識別子と同名の識別子が衝突 (weak なし) / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># エラーケース: import した識別子と同名の識別子が衝突 (weak なし) #
+namespace: N1 {
+  let: n1(10);
+}
+
+namespace: M2 {
+  import: N1;
+  let: n1(99);
+}
+
+func: __main() {
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;n1&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: missing keyword &#39;n1&#39;; (the CLI shows only the first 3 errors)</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:7 column:9
+  import: N1;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-collision.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-collision.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: semantic error: imported identifier &#39;n1&#39; conflicts with existing declaration
+line:7 column:3
+  import: N1;
+  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-collision.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-collision.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +1,4 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:7 column:9</span><span class="add">+error: semantic error: imported identifier &#39;n1&#39; conflicts with existing declaration</span><span class="add">+line:7 column:3</span><span class="ctx">   import: N1;</span><span class="del">-        ^</span><span class="add">+  ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">fails/compile/import-no-external-access</span><span>compile_error</span><span><span class="fail" title="missing keyword &#39;M2$n1&#39;">✗ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/import-no-external-access</b> (added) <span class="muted">name: test_import_compile_error_no_external_access</span><br><span class="muted">comment: エラー: export なしで外部から import した識別子にアクセス / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># エラーケース: export なしで外部から import した識別子にアクセス #
+namespace: N1 {
+  let: n1(10);
+}
+
+namespace: M2 {
+  import: N1;
+}
+
+func: __main() {
+  let: x(M2$n1);
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;M2$n1&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: missing keyword &#39;M2$n1&#39;; (the CLI shows only the first 3 errors)</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:7 column:9
+  import: N1;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-no-external-access.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-no-external-access.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: undefined variable: M2$n1
+line:11 column:10
+  let: x(M2$n1);
+         ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-no-external-access.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-no-external-access.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +1,4 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:7 column:9</span><span class="del">-  import: N1;</span><span class="del">-        ^</span><span class="add">+error: undefined variable: M2$n1</span><span class="add">+line:11 column:10</span><span class="add">+  let: x(M2$n1);</span><span class="add">+         ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/import-alias</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/import-alias</b> (added) <span class="muted">name: test_import_alias</span><br><span class="muted">comment: alias の import / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># import alias テスト: alias の import #
+func: double_val(x) { return: x * 2; }
+
+namespace: Utils {
+  alias: double(double_val);
+}
+
+namespace: App {
+  import: Utils;
+  __trace(0);
+  __assert(double(5) == 10);
+  __assert(double(21) == 42);
+}
+
+func: __main() {
+  __trace(1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1,
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:9 column:9
+  import: Utils;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-alias.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-alias.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">traced: {0: 1, 1: 1}</div>
+<div class="label">total steps: 178</div>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-alias.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-alias.v1.2.0.ws
+$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-alias.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +0,0 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:9 column:9</span><span class="del">-  import: Utils;</span><span class="del">-        ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/import-basic</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/import-basic</b> (added) <span class="muted">name: test_import_basic</span><br><span class="muted">comment: import の基本: 変数と関数の import / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># import の基本テスト: 変数と関数の import #
+namespace: N1 {
+  let: n1(10);
+  let: n2(20);
+  func: add(a, b) { return: a + b; }
+}
+
+namespace: M2 {
+  import: N1;
+  __trace(0);
+  __assert(n1 == 10);
+  __assert(n2 == 20);
+  __assert(add(3, 4) == 7);
+  # 元の修飾名でもアクセス可能 #
+  __assert(N1$n1 == 10);
+}
+
+func: __main() {
+  __trace(1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1,
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:9 column:9
+  import: N1;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-basic.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-basic.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">traced: {0: 1, 1: 1}</div>
+<div class="label">total steps: 175</div>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-basic.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-basic.v1.2.0.ws
+$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-basic.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +0,0 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:9 column:9</span><span class="del">-  import: N1;</span><span class="del">-        ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/import-constexpr</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/import-constexpr</b> (added) <span class="muted">name: test_import_constexpr</span><br><span class="muted">comment: constexpr の import / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># import constexpr テスト: constexpr の import #
+namespace: Constants {
+  constexpr: SIZE(10);
+  constexpr: HALF(SIZE / 2);
+}
+
+namespace: User {
+  import: Constants;
+  __trace(0);
+  __assert(SIZE == 10);
+  __assert(HALF == 5);
+}
+
+func: __main() {
+  __trace(1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1,
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:9
+  import: Constants;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-constexpr.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-constexpr.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">traced: {0: 1, 1: 1}</div>
+<div class="label">total steps: 80</div>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-constexpr.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-constexpr.v1.2.0.ws
+$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-constexpr.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +0,0 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:9</span><span class="del">-  import: Constants;</span><span class="del">-        ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/import-export</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/import-export</b> (added) <span class="muted">name: test_import_export</span><br><span class="muted">comment: import export: 外部から修飾名でアクセス可能 / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># import export 修飾子テスト: 外部から修飾名でアクセス可能 #
+namespace: N1 {
+  let: n1(10);
+  let: n2(20);
+}
+
+namespace: M2 {
+  import: export: N1;
+  __trace(0);
+  __assert(n1 == 10);
+  __assert(n2 == 20);
+}
+
+func: __main() {
+  __trace(1);
+  # export により M2$n1, M2$n2 として参照可能 #
+  __assert(M2$n1 == 10);
+  __assert(M2$n2 == 20);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1,
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:9
+  import: export: N1;
+        ^
+error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:17
+  import: export: N1;
+                ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-export.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-export.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">traced: {0: 1, 1: 1}</div>
+<div class="label">total steps: 114</div>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-export.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-export.v1.2.0.ws
+$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-export.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,8 +0,0 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:9</span><span class="del">-  import: export: N1;</span><span class="del">-        ^</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:17</span><span class="del">-  import: export: N1;</span><span class="del">-                ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/import-function</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/import-function</b> (added) <span class="muted">name: test_import_function</span><br><span class="muted">comment: 関数の import / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># import function テスト: 関数の import #
+namespace: Math {
+  func: add(a, b) { return: a + b; }
+  func: mul(a, b) { return: a * b; }
+  func: square(x) { return: mul(x, x); }
+}
+
+namespace: Calc {
+  import: Math;
+  __trace(0);
+  __assert(add(3, 4) == 7);
+  __assert(mul(3, 4) == 12);
+  __assert(square(5) == 25);
+}
+
+func: __main() {
+  __trace(1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1,
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:9 column:9
+  import: Math;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-function.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-function.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">traced: {0: 1, 1: 1}</div>
+<div class="label">total steps: 328</div>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-function.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-function.v1.2.0.ws
+$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-function.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +0,0 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:9 column:9</span><span class="del">-  import: Math;</span><span class="del">-        ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/import-global</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/import-global</b> (added) <span class="muted">name: test_import_global</span><br><span class="muted">comment: グローバルスコープでの import / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># import global テスト: グローバルスコープでの import #
+namespace: Utils {
+  func: helper() { return: 42; }
+  let: val(100);
+}
+
+import: Utils;
+
+func: __main() {
+  __trace(0);
+  __assert(helper() == 42);
+  __assert(val == 100);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:7 column:7
+import: Utils;
+      ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-global.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-global.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 114</div>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-global.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-global.v1.2.0.ws
+$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-global.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +0,0 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:7 column:7</span><span class="del">-import: Utils;</span><span class="del">-      ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/import-weak</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/import-weak</b> (added) <span class="muted">name: test_import_weak</span><br><span class="muted">comment: import weak: 衝突時に既存を優先 / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># import weak 修飾子テスト: 衝突時に既存を優先 #
+namespace: N1 {
+  let: n1(10);
+  let: n2(20);
+}
+
+namespace: M2 {
+  import: weak: N1;
+  let: n1(99);
+  __trace(0);
+  __assert(n1 == 99);   # M2$n1 を優先 #
+  __assert(n2 == 20);   # N1$n2 を参照 #
+  __assert(N1$n1 == 10); # N1$n1 は修飾名で参照可能 #
+}
+
+func: __main() {
+  __trace(1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1,
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:9
+  import: weak: N1;
+        ^
+error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:15
+  import: weak: N1;
+              ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">8 ms</span></h4>
+<div class="label">traced: {0: 1, 1: 1}</div>
+<div class="label">total steps: 104</div>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak.v1.2.0.ws
+$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,8 +0,0 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:9</span><span class="del">-  import: weak: N1;</span><span class="del">-        ^</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:15</span><span class="del">-  import: weak: N1;</span><span class="del">-              ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/import-weak-export</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/import-weak-export</b> (added) <span class="muted">name: test_import_weak_export</span><br><span class="muted">comment: import weak + export の組み合わせ / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># import weak + export 組み合わせテスト #
+namespace: N1 {
+  let: n1(10);
+  let: n2(20);
+}
+
+namespace: M2 {
+  import: weak: export: N1;
+  let: n1(99);
+  __trace(0);
+  __assert(n1 == 99);    # M2$n1 を優先 #
+  __assert(n2 == 20);    # N1$n2 を参照可能 #
+  __assert(N1$n1 == 10); # N1$n1 を修飾名で参照 #
+}
+
+func: __main() {
+  __trace(1);
+  __assert(M2$n1 == 99); # M2$n1 を参照 #
+  __assert(M2$n2 == 20); # export により M2$n2 として参照可能 #
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1,
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:9
+  import: weak: export: N1;
+        ^
+error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:15
+  import: weak: export: N1;
+              ^
+error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:23
+  import: weak: export: N1;
+                      ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak-export.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak-export.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">traced: {0: 1, 1: 1}</div>
+<div class="label">total steps: 130</div>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak-export.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak-export.v1.2.0.ws
+$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak-export.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,12 +0,0 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:9</span><span class="del">-  import: weak: export: N1;</span><span class="del">-        ^</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:15</span><span class="del">-  import: weak: export: N1;</span><span class="del">-              ^</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:23</span><span class="del">-  import: weak: export: N1;</span><span class="del">-                      ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="changed">
+<summary><span>+add</span><span>changed</span><span class="path">fails/compile/import-duplicate</span><span>compile_error</span><span><span class="pass" title="">✓ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/import-duplicate</b> (added) <span class="muted">name: test_import_compile_error_duplicate</span><br><span class="muted">comment: エラー: 同一名前空間の重複 import / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># エラーケース: 同一名前空間の重複 import #
+namespace: N1 {
+  let: n1(10);
+}
+
+namespace: M2 {
+  import: N1;
+  import: N1;
+}
+
+func: __main() {
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;N1&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:7 column:9
+  import: N1;
+        ^
+error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:8 column:9
+  import: N1;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-duplicate.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-duplicate.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: semantic error: duplicate import of namespace &#39;N1&#39;
+line:8 column:3
+  import: N1;
+  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-duplicate.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-duplicate.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,8 +1,4 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:7 column:9</span><span class="add">+error: semantic error: duplicate import of namespace &#39;N1&#39;</span><span class="add">+line:8 column:3</span><span class="ctx">   import: N1;</span><span class="del">-        ^</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:8 column:9</span><span class="del">-  import: N1;</span><span class="del">-        ^</span><span class="add">+  ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="changed">
+<summary><span>+add</span><span>changed</span><span class="path">fails/compile/import-self</span><span>compile_error</span><span><span class="pass" title="">✓ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/import-self</b> (added) <span class="muted">name: test_import_compile_error_self</span><br><span class="muted">comment: エラー: 自身の名前空間を import / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># エラーケース: 自身の名前空間を import #
+namespace: M2 {
+  let: n1(10);
+  import: M2;
+}
+
+func: __main() {
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;M2&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:4 column:9
+  import: M2;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-self.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-self.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: semantic error: cannot import current namespace &#39;M2&#39;
+line:4 column:3
+  import: M2;
+  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-self.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-self.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +1,4 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:4 column:9</span><span class="add">+error: semantic error: cannot import current namespace &#39;M2&#39;</span><span class="add">+line:4 column:3</span><span class="ctx">   import: M2;</span><span class="del">-        ^</span><span class="add">+  ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="changed">
+<summary><span>+add</span><span>changed</span><span class="path">fails/compile/import-undefined-ns</span><span>compile_error</span><span><span class="pass" title="">✓ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/import-undefined-ns</b> (added) <span class="muted">name: test_import_compile_error_undefined_ns</span><br><span class="muted">comment: エラー: 未定義の名前空間を import / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.2.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># エラーケース: 未定義の名前空間を import #
+namespace: M2 {
+  import: Undefined;
+}
+
+func: __main() {
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;Undefined&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.1.1: <span class="pass">✓ pass</span> compile_error <span class="muted">3 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:3 column:9
+  import: Undefined;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/e52bc6a09e08007903a876c7e1812dc38684bd45/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-undefined-ns.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-undefined-ns.v1.1.1.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: semantic error: undefined namespace &#39;Undefined&#39;
+line:3 column:3
+  import: Undefined;
+  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-undefined-ns.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/fails/compile/import-undefined-ns.v1.2.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.1.1/compile_diagnostics</span><span class="hdr">+++ v1.2.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +1,4 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:3 column:9</span><span class="add">+error: semantic error: undefined namespace &#39;Undefined&#39;</span><span class="add">+line:3 column:3</span><span class="ctx">   import: Undefined;</span><span class="del">-        ^</span><span class="add">+  ^</span></pre>
+
+
+
+</div>
+</details>
+
+<script>
+(function () {
+  var active = { kind: new Set(), cls: new Set() };
+  function apply() {
+    document.querySelectorAll('details.test').forEach(function (row) {
+      var okKind = active.kind.size === 0 || active.kind.has(row.dataset.kind);
+      var okCls = active.cls.size === 0 || active.cls.has(row.dataset.cls);
+      row.classList.toggle('hidden', !(okKind && okCls));
+    });
+  }
+  document.querySelectorAll('button.chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var set = active[chip.dataset.axis];
+      var value = chip.dataset.value;
+      if (set.has(value)) { set.delete(value); } else { set.add(value); }
+      chip.classList.toggle('on', set.has(value));
+      apply();
+    });
+  });
+})();
+</script>
+</body>
+</html>
