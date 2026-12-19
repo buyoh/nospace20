@@ -19,7 +19,7 @@ pub fn generate_alloc_tests() {
     let manifest_content =
         fs::read_to_string(manifest_path).expect("Failed to read tests_alloc/test-manifest.yaml");
 
-    let manifest: TestManifest = serde_yaml::from_str(&manifest_content)
+    let manifest: TestManifest = yaml_serde::from_str(&manifest_content)
         .expect("Failed to parse tests_alloc/test-manifest.yaml");
 
     let out_dir = env::var("OUT_DIR").unwrap();

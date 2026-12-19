@@ -4,6 +4,8 @@
 
 TODO: Update Cargo.toml.
 
+- Build: Replaced the unmaintained `serde_yaml` dependency with `yaml_serde` (used by the test generator and `ws_profiler` example)
+
 MAJOR
 
 - Language: Referring to a non-static variable of an enclosing function or block from a function body is now always a semantic error (`cannot reference non-static variable '...' declared outside the function`). Previously the variable was skipped and the name silently resolved to a static or global variable of the same name further outside (or failed with `undefined variable` if there was none)

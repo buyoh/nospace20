@@ -224,7 +224,7 @@ fn main() {
         let yaml_content =
             fs::read_to_string(PROFILE_TARGETS_PATH).expect("Failed to read profile-targets.yaml");
         let manifest: ProfileTargets =
-            serde_yaml::from_str(&yaml_content).expect("Failed to parse profile-targets.yaml");
+            yaml_serde::from_str(&yaml_content).expect("Failed to parse profile-targets.yaml");
         manifest.targets
     };
 
@@ -242,7 +242,7 @@ fn main() {
     } else {
         // ヘッダーコメント付きで YAML 出力（デフォルト）
         println!("# Whitespace VM Profile Report");
-        let yaml = serde_yaml::to_string(&report).expect("Failed to serialize YAML");
+        let yaml = yaml_serde::to_string(&report).expect("Failed to serialize YAML");
         print!("{}", yaml);
     }
 }

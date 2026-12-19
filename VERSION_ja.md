@@ -4,6 +4,8 @@
 
 TODO: Update Cargo.toml.
 
+- Build: 保守終了した `serde_yaml` 依存を `yaml_serde` に置き換え (テスト生成と `ws_profiler` example で使用)
+
 MAJOR
 
 - Language: 関数の本体から、外側の関数やブロックの非 static 変数を参照すると、常に意味解析エラーになる (`cannot reference non-static variable '...' declared outside the function`)。以前はその変数を読み飛ばし、さらに外側にある同名の static 変数やグローバル変数に黙って解決していた (該当がなければ `undefined variable` で失敗していた)

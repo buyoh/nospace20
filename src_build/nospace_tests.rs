@@ -12,7 +12,7 @@ pub fn generate_nospace_tests() {
         fs::read_to_string(manifest_path).expect("Failed to read test-manifest.yaml");
 
     let manifest: TestManifest =
-        serde_yaml::from_str(&manifest_content).expect("Failed to parse test-manifest.yaml");
+        yaml_serde::from_str(&manifest_content).expect("Failed to parse test-manifest.yaml");
 
     let out_dir = env::var("OUT_DIR").unwrap();
     let dest_path = Path::new(&out_dir).join("generated_tests.rs");
