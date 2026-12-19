@@ -269,13 +269,13 @@ fn optimize_if_nonzero(
 
         // expr1 > expr2 → expr2 - expr1 < 0 → If(Negative, expr2 - expr1, then, else)
         ExecExpression::Operation2(Operator2::Greater, lhs, rhs) => {
-            let sub = wrap_expr(make_sub(rhs, lhs), loc);
+            let sub = wrap_expr(make_reverse_sub(lhs, rhs, loc.clone()), loc);
             ExecExpression::If(ConditionMode::Negative, sub, then_block, else_block)
         }
 
         // expr1 <= expr2 → expr2 - expr1 >= 0 → If(Negative, expr2 - expr1, else, then)
         ExecExpression::Operation2(Operator2::LessEqual, lhs, rhs) => {
-            let sub = wrap_expr(make_sub(rhs, lhs), loc);
+            let sub = wrap_expr(make_reverse_sub(lhs, rhs, loc.clone()), loc);
             ExecExpression::If(ConditionMode::Negative, sub, else_block, then_block)
         }
 
@@ -415,6 +415,22 @@ fn is_zero_factor(expr: &Box<LocatedExecExpression>) -> bool {
 /// `lhs - rhs` の Operation2(Minus, ...) を生成する
 fn make_sub(lhs: Box<LocatedExecExpression>, rhs: Box<LocatedExecExpression>) -> ExecExpression {
     ExecExpression::Operation2(Operator2::Minus, lhs, rhs)
+}
+
+/// `rhs - lhs` を、評価順（lhs → rhs）を保って生成する
+///
+/// 副作用の順序が観測されうる場合は `0 - (lhs - rhs)` とする
+/// （以前は `rhs - lhs` として右辺を先に評価していた）。
+fn make_reverse_sub(
+    lhs: Box<LocatedExecExpression>,
+    rhs: Box<LocatedExecExpression>,
+    loc: SourceLocation,
+) -> ExecExpression {
+    if lhs.can_swap_evaluation_order(&rhs) {
+        return make_sub(rhs, lhs);
+    }
+    let inner = wrap_expr(make_sub(lhs, rhs), loc.clone());
+    make_sub(wrap_expr(ExecExpression::Factor(0), loc), inner)
 }
 
 /// ExecExpression を LocatedExecExpression の Box で包む（位置情報はオプティマイザ生成）

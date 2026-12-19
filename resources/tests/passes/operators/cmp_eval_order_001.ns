@@ -1,0 +1,22 @@
+# Comparison operators evaluate the left operand first (also > and <=) #
+func: __main() {
+  __puti(1) > __puti(2);
+  __putc(10);
+  __puti(1) < __puti(2);
+  __putc(10);
+  __puti(1) >= __puti(2);
+  __putc(10);
+  __puti(1) <= __puti(2);
+  __putc(10);
+  if: __puti(1) > __puti(2) {
+    __putc(65);
+  };
+  __putc(10);
+  if: __puti(1) <= __puti(2) {
+    __putc(66);
+  };
+  __putc(10);
+  let: x(5);
+  __puti(x > (x -= 21));
+  __putc(10);
+}

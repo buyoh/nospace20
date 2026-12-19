@@ -4,6 +4,10 @@
 
 TODO: Update Cargo.toml.
 
+PATCH
+
+- Compiler: `>` and `<=` now evaluate the left operand before the right operand like the other binary operators (previously the right operand was evaluated first, so side effects of the operands such as `__puti(1) > __puti(2)` ran in reverse order). The optimized form (`--opt condition-opt`) is fixed as well
+
 ## 5.0.0
 
 MAJOR

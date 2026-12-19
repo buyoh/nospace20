@@ -348,12 +348,20 @@ fn generate_comparison(
 ) -> Result<WsProgram, CompileError> {
     let mut prog = WsProgram::new();
 
-    // オペランドの順序に従って評価
-    let (first, second) = match spec.first_operand {
-        ComparisonOperand::Left => (left, right),
-        ComparisonOperand::Right => (right, left),
-    };
-    prog.append(generate_operands(ctx, first, second)?);
+    match spec.first_operand {
+        ComparisonOperand::Left => {
+            prog.append(generate_operands(ctx, left, right)?);
+        }
+        // right - left が必要。副作用の順序が観測される場合も左辺 → 右辺の順に評価し、
+        // Swap で right - left を作る（以前は右辺を先に評価しており、`>` と `<=` だけ評価順が逆だった）。
+        ComparisonOperand::Right if left.can_swap_evaluation_order(right) => {
+            prog.append(generate_operands(ctx, right, left)?);
+        }
+        ComparisonOperand::Right => {
+            prog.append(generate_operands(ctx, left, right)?);
+            prog.push(Instruction::Swap);
+        }
+    }
     prog.push(Instruction::Sub);
     prog.append(generate_bool_from_jump(
         ctx,

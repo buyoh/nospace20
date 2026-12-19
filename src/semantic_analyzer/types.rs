@@ -264,6 +264,17 @@ pub(crate) struct Block {
 }
 
 impl LocatedExecExpression {
+    /// 2 つのオペランドの評価順を入れ替えても結果が変わらないかを返す
+    ///
+    /// 一方が定数、または両方が変数参照の場合のみ true（副作用の順序が観測されない）。
+    pub(crate) fn can_swap_evaluation_order(&self, other: &LocatedExecExpression) -> bool {
+        let is_factor =
+            |e: &LocatedExecExpression| matches!(e.expression, ExecExpression::Factor(_));
+        let is_variable =
+            |e: &LocatedExecExpression| matches!(e.expression, ExecExpression::Variable(..));
+        is_factor(self) || is_factor(other) || (is_variable(self) && is_variable(other))
+    }
+
     /// 式の型を推論する
     ///
     /// `func_return_types` は全グローバル関数の戻り値型のスライス（インデックスが関数グローバルID）。
