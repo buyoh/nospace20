@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v3.2.0 → v4.0.0</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de; --panel: #f6f8fa;
+  --pass: #1a7f37; --fail: #cf222e; --na: #8c959f; --warn: #9a6700; --link: #0969da;
+  --add-bg: #dafbe1; --del-bg: #ffebe9; --hunk: #8250df;
+  --chip-bg: #eaeef2; --chip-on: #0969da; --chip-on-fg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --border: #30363d; --panel: #161b22;
+    --pass: #3fb950; --fail: #f85149; --na: #6e7681; --warn: #d29922; --link: #4493f8;
+    --add-bg: #12261e; --del-bg: #25171c; --hunk: #a371f7;
+    --chip-bg: #21262d; --chip-on: #1f6feb; --chip-on-fg: #ffffff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1200px; padding: 16px; background: var(--bg); color: var(--fg);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+a { color: var(--link); }
+h1 { font-size: 22px; margin: 8px 0; }
+h2 { font-size: 17px; margin: 24px 0 8px; }
+.muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pass { color: var(--pass); } .fail { color: var(--fail); } .na { color: var(--na); }
+.weak { opacity: 0.6; }
+.failed { color: var(--fail); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chip { border: 1px solid var(--border); background: var(--chip-bg); color: var(--fg);
+  border-radius: 12px; padding: 2px 10px; cursor: pointer; font: inherit; }
+.chip.on { background: var(--chip-on); color: var(--chip-on-fg); border-color: var(--chip-on); }
+.badge { display: inline-block; border: 1px solid var(--border); border-radius: 8px; padding: 0 6px;
+  font-size: 12px; color: var(--muted); margin-left: 6px; }
+.legend { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px;
+  margin: 8px 0; font-size: 13px; }
+details.test { border-bottom: 1px solid var(--border); }
+details.test > summary { display: grid; grid-template-columns: 56px 100px 1fr 110px 190px 190px;
+  gap: 8px; padding: 4px 0; cursor: pointer; list-style: none; }
+details.test > summary::-webkit-details-marker { display: none; }
+.head-row { display: grid; grid-template-columns: 56px 100px 1fr 110px 190px 190px; gap: 8px;
+  color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); padding: 4px 0; }
+.path { overflow-wrap: anywhere; }
+.body { padding: 8px 0 16px 16px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.box { border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: var(--panel); min-width: 0; }
+.box h4 { margin: 0 0 6px; font-size: 13px; }
+pre { margin: 4px 0; padding: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+  overflow-x: auto; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+pre.diff span { display: block; }
+pre.diff .add { background: var(--add-bg); } pre.diff .del { background: var(--del-bg); }
+pre.diff .hunk { color: var(--hunk); } pre.diff .hdr { color: var(--muted); }
+.omit { color: var(--warn); }
+.label { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.hidden { display: none !important; }
+@media (max-width: 800px) {
+  details.test > summary, .head-row { grid-template-columns: 50px 1fr; }
+  .cols { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<h1>v3.2.0 → v4.0.0</h1>
+<p><span title="compiler: mode-compile / vm: memory-limited">v3.2.0 <span class="muted">(489a385, 2026-10-22)</span></span> → <span title="compiler: direct / vm: memory-limited">v4.0.0 <span class="muted">(9dd1577, 2026-10-22)</span></span></p>
+<div class="chips">
+<button class="chip" data-axis="kind" data-value="added">+add 1</button>
+<button class="chip" data-axis="kind" data-value="modified">~mod 6</button>
+<button class="chip" data-axis="kind" data-value="deleted">-del 0</button>
+</div>
+<div class="chips">
+<button class="chip" data-axis="cls" data-value="now_passes">now passes 0</button>
+<button class="chip" data-axis="cls" data-value="now_fails">now fails 0</button>
+<button class="chip" data-axis="cls" data-value="changed">changed 0</button>
+<button class="chip" data-axis="cls" data-value="same">same 7</button>
+<button class="chip" data-axis="cls" data-value="error">error 0</button>
+</div>
+<details><summary>Release notes (VERSION.md "## 4.0.0" at v4.0.0)</summary><pre class="out">Summary:
+
+- Remove the direct interpreter from nospace20. To run a nospace directly, use `tools/nsrun.sh` (Unix like systems only).
+- whitespace20 follows the wsc-compatible input handling.
+
+MAJOR
+
+- CLI: Remove the direct interpreter and `--mode` / `--ignore-debug` from nospace20. nospace20 is now a compiler only: `nospace20 x.ns` writes Whitespace to stdout (previously it ran the program). Run the output with whitespace20, passing the same `--std-ext` to both (e.g. `nospace20 --std-ext debug x.ns -o x.ws &amp;&amp; whitespace20 --std-ext debug x.ws`), or use `tools/nsrun.sh x.ns` to compile and run at once (the debug extension is enabled unless `--ignore-debug`). Compared with the former run mode: runtime error messages are those of the Whitespace VM, the `main returns: N` / `main exited` lines are no longer printed, misuse of `__alloc` / `__free` (freed or out-of-range access, invalid free, invalid size) is no longer detected, using `__alloc` / `__free` with `--no-std-ext` is a compile error, and `--debug` trace results are written by `whitespace20 --debug` to stderr
+- CLI: nospace20 `--debug` only prints the output file name; a missing `__main` is reported as `__main function not found`
+- whitespace20: The memory limit is 16,777,216 cells by default (was unlimited; `--max-memory-cells 0` for unlimited)
+- Whitespace VM / whitespace20 / WASM: `__geti` (InputNumber) reads one line and parses it like wsc: surrounding Unicode whitespace is trimmed, an optional `+` / `-` sign, decimal digits, and `_` separators after the first digit (`1_000`). Empty lines, more than one number on a line and values outside i64 stop with the new runtime error `invalid number input: &#34;&lt;line&gt;&#34;`; end of input stops with `I/O error: unexpected end of input`. Interactive stdin (WASM) now decodes the line as UTF-8 instead of Latin-1
+- WASM `WasmWhitespaceVM.fromWhitespace` / `fromWhitespaceInteractive`: A memory limit of 4,194,304 cells is now applied by default, the same as `new` (was unlimited; pass `max_memory_cells: 0` for unlimited)
+- Library: Add `WsRuntimeError::InvalidNumberInput`. Remove `ExecutionMode`, `CompileProperty::mode`, `CompileProperty::ignore_debug` and `ValidationError::CompileOnlyOption`
+- WASM: Remove `WasmNospaceVM`. Use `WasmWhitespaceVM` (constructed from nospace source) instead; pass `[&#34;debug&#34;, &#34;alloc&#34;]` as `std_extensions` for the previous default (`[&#34;alloc&#34;]` for the previous `ignore_debug`). `getReturnValue()` / `isFailed()` have no replacement, `flushStdout()` / `getTraced()` are `flush_stdout()` / `get_traced()`, and `total_steps()` counts Whitespace instructions
+- Library: Remove the direct interpreter API (`interpret`, `interpret_with_env`, `interpret_func`, `interpret_func_with_env`, `interpret_func_testing`, `interpret_func_testing_randomize`, `interpret_func_with_io`, `Environment`, `EnvironmentConfig`, `InterpretError`, `NospaceVM`, `StepResult`, `NospaceError::Interpret`, `CompileStage::NospaceExecution`) and `algorithm::hash::lcg_hash_with_offset`
+
+MINOR
+
+- WASM `WasmWhitespaceVM`: Add the optional arguments `strict_heap` / `randomize_heap` to `new`, `fromWhitespace` and `fromWhitespaceInteractive` (same as whitespace20 `--strict-heap` / `--randomize-heap`). `fromWhitespace` / `fromWhitespaceInteractive` also accept `std_extensions` (`&#34;debug&#34;` enables the debug extension of the VM; `&#34;alloc&#34;` is accepted and has no effect) and `max_memory_cells`, in the same order as the tail of `new`
+- whitespace20: Accept `-` as the source file (read the Whitespace source from stdin; give the program&#39;s input with `--input`)
+- Library: Add `analyze_source` / `compile_source` (nospace source to `Scope` / Whitespace, shared by the CLI, WASM and tests), the `runner` module (`build_vm`, `run_vm_to_end`, `run_ws_to_end`, `WsRunOptions`, `RunIo`, `WsRunOutcome`, `WsRunError`), `WhitespaceVM::try_flush` and the `SharedWriter` re-export
+- Tools: Add `tools/nsrun.sh`, which compiles a nospace program and runs it on whitespace20 without temporary files
+
+PATCH
+
+- whitespace20: A failure to flush stdout at exit (e.g. `&gt; /dev/full`) is now reported with exit code 1 (was exit 0)
+- WASM `compile` / `WasmWhitespaceVM::new`: An invalid optimization pass name is reported before syntax errors in the source
+- nospace20: A failure to write the output to stdout (e.g. `&gt; /dev/full`, closed pipe) is now reported with exit code 1 (was a panic or exit 0)
+</pre></details>
+<div class="legend">✓ pass / ✗ fail / – not applicable (build failed). △ marks a test whose expectation does not hold on the CLI path even with its own version (self-check failed); its pass/fail flips are reported as <b>changed</b>, not as now passes / now fails. "unverified" lists expectations the CLI cannot check (e.g. the phase of a syntax error; semantic errors also pass as syntax errors).</div>
+<h2>Tests</h2>
+<div class="head-row"><span>Kind</span><span>Behavior</span><span>Test</span><span>Type</span><span>v3.2.0</span><span>v4.0.0</span></div>
+<details class="test" data-kind="modified" data-cls="same">
+<summary><span>~mod</span><span>same</span><span class="path">fails/runtime/alloc_free_invalid_ptr_001<span class="badge">excluded: whitespace-self</span></span><span>runtime_error</span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/runtime/alloc_free_invalid_ptr_001</b> (modified — changed: manifest) <span class="muted">name: test_builtin_alloc_free_invalid_ptr_001</span><br><span class="muted">comment: __free に未割当アドレスを渡すとランタイムエラー。WS の alloc ランタイムは検出しない（ws-alloc-misuse-detection で対応） / std_ext: alloc / exclude_std_ext: - / exclude_targets: whitespace-self</span></p>
+<h4>Input changes</h4>
+<p class="muted">(no content changes)</p>
+<h4>Input: v4.0.0 (primary) <span class="fail">self-check failed: status=ok</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 未割当アドレスを __free に渡すとランタイムエラー #
+func: __main() {
+    __free(12345);
+    return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;free: invalid address&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 164</div>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.v3.2.0.ws
+$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 164</div>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.v4.0.0.ws
+$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+<h4>Input: v3.2.0 (secondary) <span class="fail">self-check failed: status=compile_error</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 未割当アドレスを __free に渡すとランタイムエラー #
+func: __main() {
+    __free(12345);
+    return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;free: invalid address&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __free requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __free requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_free_invalid_ptr_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="modified" data-cls="same">
+<summary><span>~mod</span><span>same</span><span class="path">fails/runtime/alloc_freed_access_001<span class="badge">excluded: whitespace-self</span></span><span>runtime_error</span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/runtime/alloc_freed_access_001</b> (modified — changed: manifest) <span class="muted">name: test_builtin_alloc_freed_access_001</span><br><span class="muted">comment: __free で解放済みアドレスへの書き込みはランタイムエラー。WS の alloc ランタイムは検出しない（ws-alloc-misuse-detection で対応） / std_ext: alloc / exclude_std_ext: - / exclude_targets: whitespace-self</span></p>
+<h4>Input changes</h4>
+<p class="muted">(no content changes)</p>
+<h4>Input: v4.0.0 (primary) <span class="fail">self-check failed: status=ok</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 解放済みアドレスへの書き込みはランタイムエラー #
+func: __main() {
+    let: ptr(__alloc(3));
+    __free(ptr);
+    *ptr = 1;
+    return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;access to freed memory&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 220</div>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_freed_access_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_freed_access_001.v3.2.0.ws
+$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_freed_access_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 220</div>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_freed_access_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_freed_access_001.v4.0.0.ws
+$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_freed_access_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+<h4>Input: v3.2.0 (secondary) <span class="fail">self-check failed: status=compile_error</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 解放済みアドレスへの書き込みはランタイムエラー #
+func: __main() {
+    let: ptr(__alloc(3));
+    __free(ptr);
+    *ptr = 1;
+    return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;access to freed memory&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __alloc requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_freed_access_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_freed_access_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __alloc requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_freed_access_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_freed_access_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="modified" data-cls="same">
+<summary><span>~mod</span><span>same</span><span class="path">fails/runtime/alloc_huge_size_001<span class="badge">excluded: whitespace-self</span></span><span>runtime_error</span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/runtime/alloc_huge_size_001</b> (modified — changed: manifest) <span class="muted">name: test_builtin_alloc_huge_size_001</span><br><span class="muted">comment: __alloc に上限超過のサイズを渡すとランタイムエラー（panic / abort しない）。WS の alloc ランタイムは検出しない（ws-alloc-misuse-detection で対応） / std_ext: alloc / exclude_std_ext: - / exclude_targets: whitespace-self</span></p>
+<h4>Input changes</h4>
+<p class="muted">(no content changes)</p>
+<h4>Input: v4.0.0 (primary) <span class="fail">self-check failed: status=ok</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># __alloc に処理系の上限を超えるサイズを渡すと実行時エラー（従来は capacity overflow で panic / OOM abort） #
+func: __main() {
+  let: p;
+  p = __alloc(4611686018427387904);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;alloc: invalid size&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> ok <span class="muted">7 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 189</div>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_huge_size_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_huge_size_001.v3.2.0.ws
+$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_huge_size_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> ok <span class="muted">7 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 189</div>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_huge_size_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_huge_size_001.v4.0.0.ws
+$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_huge_size_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+<h4>Input: v3.2.0 (secondary) <span class="fail">self-check failed: status=compile_error</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># __alloc に処理系の上限を超えるサイズを渡すと実行時エラー（従来は capacity overflow で panic / OOM abort） #
+func: __main() {
+  let: p;
+  p = __alloc(4611686018427387904);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;alloc: invalid size&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __alloc requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_huge_size_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_huge_size_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __alloc requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_huge_size_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_huge_size_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="modified" data-cls="same">
+<summary><span>~mod</span><span>same</span><span class="path">fails/runtime/alloc_invalid_size_001<span class="badge">excluded: whitespace-self</span></span><span>runtime_error</span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/runtime/alloc_invalid_size_001</b> (modified — changed: manifest) <span class="muted">name: test_builtin_alloc_invalid_size_001</span><br><span class="muted">comment: __alloc に負のサイズを渡すとランタイムエラー。WS の alloc ランタイムは検出しない（ws-alloc-misuse-detection で対応） / std_ext: alloc / exclude_std_ext: - / exclude_targets: whitespace-self</span></p>
+<h4>Input changes</h4>
+<p class="muted">(no content changes)</p>
+<h4>Input: v4.0.0 (primary) <span class="fail">self-check failed: status=ok</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># __alloc に負のサイズを渡すと実行時エラー #
+func: __main() {
+  let: p;
+  p = __alloc(0 - 1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;alloc: invalid size&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 176</div>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_invalid_size_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_invalid_size_001.v3.2.0.ws
+$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_invalid_size_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 176</div>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_invalid_size_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_invalid_size_001.v4.0.0.ws
+$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_invalid_size_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+<h4>Input: v3.2.0 (secondary) <span class="fail">self-check failed: status=compile_error</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># __alloc に負のサイズを渡すと実行時エラー #
+func: __main() {
+  let: p;
+  p = __alloc(0 - 1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;alloc: invalid size&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __alloc requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_invalid_size_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_invalid_size_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">6 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __alloc requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_invalid_size_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_invalid_size_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="modified" data-cls="same">
+<summary><span>~mod</span><span>same</span><span class="path">fails/runtime/alloc_out_of_range_001<span class="badge">excluded: whitespace-self</span></span><span>runtime_error</span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span><span><span class="fail weak" title="status=ok / The expectation of this test does not hold on the CLI path even with the input&#39;s own version / status=ok">△✗ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/runtime/alloc_out_of_range_001</b> (modified — changed: manifest) <span class="muted">name: test_builtin_alloc_out_of_range_001</span><br><span class="muted">comment: __alloc で確保したサイズを超えるアドレスへのアクセスはランタイムエラー。WS の alloc ランタイムは検出しない（ws-alloc-misuse-detection で対応） / std_ext: alloc / exclude_std_ext: - / exclude_targets: whitespace-self</span></p>
+<h4>Input changes</h4>
+<p class="muted">(no content changes)</p>
+<h4>Input: v4.0.0 (primary) <span class="fail">self-check failed: status=ok</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 確保サイズを超えるアドレスへのアクセスはランタイムエラー #
+func: __main() {
+    let: ptr(__alloc(1));
+    *(ptr + 1) = 1;
+    return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;invalid memory access&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 180</div>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_out_of_range_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_out_of_range_001.v3.2.0.ws
+$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_out_of_range_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">reasons: status=ok</div>
+<div class="label">total steps: 180</div>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_out_of_range_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_out_of_range_001.v4.0.0.ws
+$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/fails/runtime/alloc_out_of_range_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+<h4>Input: v3.2.0 (secondary) <span class="fail">self-check failed: status=compile_error</span></h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 確保サイズを超えるアドレスへのアクセスはランタイムエラー #
+func: __main() {
+    let: ptr(__alloc(1));
+    *(ptr + 1) = 1;
+    return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;runtime_error&#34;,
+ &#34;contains&#34;: [
+  &#34;invalid memory access&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __alloc requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_out_of_range_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_out_of_range_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">6 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: Invalid operation: __alloc requires --std-ext alloc
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_out_of_range_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/fails/runtime/alloc_out_of_range_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="modified" data-cls="same">
+<summary><span>~mod</span><span>same</span><span class="path">passes/builtins/debug_assert_pass_no_ext_001</span><span>success_io</span><span><span class="pass" title="">✓ ok</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/builtins/debug_assert_pass_no_ext_001</b> (modified — changed: manifest) <span class="muted">name: test_builtins_debug_assert_pass_no_ext_001</span><br><span class="muted">comment: __assert(0) should be ignored without debug ext / std_ext: - / exclude_std_ext: debug / exclude_targets: -</span></p>
+<h4>Input changes</h4>
+<p class="muted">(no content changes)</p>
+<h4>Input: v4.0.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># __assert(0) should be ignored without debug extension #
+func:__main(){
+  __assert(0);
+  __puti(1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;1&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — same</div>
+<div class="label">expected stdout</div><pre class="out">1</pre>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1</pre>
+<div class="label">total steps: 50</div>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.v3.2.0.ws
+$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/whitespace20 --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="pass">✓ pass</span> ok <span class="muted">7 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1</pre>
+<div class="label">total steps: 50</div>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.v4.0.0.ws
+$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/whitespace20 --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+<h4>Input: v3.2.0 (secondary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># __assert(0) should be ignored without debug extension #
+func:__main(){
+  __assert(0);
+  __puti(1);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;1&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — same</div>
+<div class="label">expected stdout</div><pre class="out">1</pre>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="pass">✓ pass</span> ok <span class="muted">8 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1</pre>
+<div class="label">total steps: 50</div>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.v3.2.0.ws
+$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/whitespace20 --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1</pre>
+<div class="label">total steps: 50</div>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.v4.0.0.ws
+$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/whitespace20 --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/old/resources/tests/passes/builtins/debug_assert_pass_no_ext_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="same">
+<summary><span>+add</span><span>same</span><span class="path">passes/io/putc_utf8_001</span><span>success_io</span><span><span class="pass" title="">✓ ok</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/io/putc_utf8_001</b> (added) <span class="muted">name: test_io_putc_utf8_001</span><br><span class="muted">comment: putc() writes code points &gt;= 256 as UTF-8 (moved from interpreter exec_tests). wsc cannot print code points &gt; 255 / std_ext: - / exclude_std_ext: - / exclude_targets: whitespace</span></p>
+<h4>Input: v4.0.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># __putc: 256 以上は Unicode コードポイントとして UTF-8 で出力する #
+func: __main() {
+    __putc(12354); # U+3042 あ #
+    __putc(256);   # U+0100 Ā #
+    __putc(65);    # A #
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;あĀA&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — same</div>
+<div class="label">expected stdout</div><pre class="out">あĀA</pre>
+<div class="cols">
+<div class="box">
+<h4>v3.2.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">stdout</div><pre class="out">あĀA</pre>
+<div class="label">total steps: 56</div>
+<pre class="cmd">$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/io/putc_utf8_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/io/putc_utf8_001.v3.2.0.ws
+$ &lt;work&gt;/bin/489a385300b0b47994a8bc0cbf1bc19a0111f897/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/io/putc_utf8_001.v3.2.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v4.0.0: <span class="pass">✓ pass</span> ok <span class="muted">8 ms</span></h4>
+<div class="label">stdout</div><pre class="out">あĀA</pre>
+<div class="label">total steps: 56</div>
+<pre class="cmd">$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/nospace20 --no-std-ext --std-ext debug &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/io/putc_utf8_001.ns -o &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/io/putc_utf8_001.v4.0.0.ws
+$ &lt;work&gt;/bin/9dd1577ba6bcdf3c060cf79481312dbf42b74b5a/whitespace20 --std-ext debug --debug --max-steps 1000000 --max-memory-cells 16777216 &lt;work&gt;/inputs/v3.2.0..v4.0.0/new/resources/tests/passes/io/putc_utf8_001.v4.0.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<script>
+(function () {
+  var active = { kind: new Set(), cls: new Set() };
+  function apply() {
+    document.querySelectorAll('details.test').forEach(function (row) {
+      var okKind = active.kind.size === 0 || active.kind.has(row.dataset.kind);
+      var okCls = active.cls.size === 0 || active.cls.has(row.dataset.cls);
+      row.classList.toggle('hidden', !(okKind && okCls));
+    });
+  }
+  document.querySelectorAll('button.chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var set = active[chip.dataset.axis];
+      var value = chip.dataset.value;
+      if (set.has(value)) { set.delete(value); } else { set.add(value); }
+      chip.classList.toggle('on', set.has(value));
+      apply();
+    });
+  });
+})();
+</script>
+</body>
+</html>

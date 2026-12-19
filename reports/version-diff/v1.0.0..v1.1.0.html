@@ -1,0 +1,2624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v1.0.0 → v1.1.0</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de; --panel: #f6f8fa;
+  --pass: #1a7f37; --fail: #cf222e; --na: #8c959f; --warn: #9a6700; --link: #0969da;
+  --add-bg: #dafbe1; --del-bg: #ffebe9; --hunk: #8250df;
+  --chip-bg: #eaeef2; --chip-on: #0969da; --chip-on-fg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --border: #30363d; --panel: #161b22;
+    --pass: #3fb950; --fail: #f85149; --na: #6e7681; --warn: #d29922; --link: #4493f8;
+    --add-bg: #12261e; --del-bg: #25171c; --hunk: #a371f7;
+    --chip-bg: #21262d; --chip-on: #1f6feb; --chip-on-fg: #ffffff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1200px; padding: 16px; background: var(--bg); color: var(--fg);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+a { color: var(--link); }
+h1 { font-size: 22px; margin: 8px 0; }
+h2 { font-size: 17px; margin: 24px 0 8px; }
+.muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pass { color: var(--pass); } .fail { color: var(--fail); } .na { color: var(--na); }
+.weak { opacity: 0.6; }
+.failed { color: var(--fail); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chip { border: 1px solid var(--border); background: var(--chip-bg); color: var(--fg);
+  border-radius: 12px; padding: 2px 10px; cursor: pointer; font: inherit; }
+.chip.on { background: var(--chip-on); color: var(--chip-on-fg); border-color: var(--chip-on); }
+.badge { display: inline-block; border: 1px solid var(--border); border-radius: 8px; padding: 0 6px;
+  font-size: 12px; color: var(--muted); margin-left: 6px; }
+.legend { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px;
+  margin: 8px 0; font-size: 13px; }
+details.test { border-bottom: 1px solid var(--border); }
+details.test > summary { display: grid; grid-template-columns: 56px 100px 1fr 110px 190px 190px;
+  gap: 8px; padding: 4px 0; cursor: pointer; list-style: none; }
+details.test > summary::-webkit-details-marker { display: none; }
+.head-row { display: grid; grid-template-columns: 56px 100px 1fr 110px 190px 190px; gap: 8px;
+  color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); padding: 4px 0; }
+.path { overflow-wrap: anywhere; }
+.body { padding: 8px 0 16px 16px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.box { border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: var(--panel); min-width: 0; }
+.box h4 { margin: 0 0 6px; font-size: 13px; }
+pre { margin: 4px 0; padding: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+  overflow-x: auto; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+pre.diff span { display: block; }
+pre.diff .add { background: var(--add-bg); } pre.diff .del { background: var(--del-bg); }
+pre.diff .hunk { color: var(--hunk); } pre.diff .hdr { color: var(--muted); }
+.omit { color: var(--warn); }
+.label { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.hidden { display: none !important; }
+@media (max-width: 800px) {
+  details.test > summary, .head-row { grid-template-columns: 50px 1fr; }
+  .cols { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<h1>v1.0.0 → v1.1.0</h1>
+<p><span title="compiler: mode-compile / vm: unbounded">v1.0.0 <span class="muted">(530e819, 2026-03-08)</span></span> → <span title="compiler: mode-compile / vm: unbounded">v1.1.0 <span class="muted">(6e98127, 2026-03-11)</span></span></p>
+<div class="chips">
+<button class="chip" data-axis="kind" data-value="added">+add 21</button>
+<button class="chip" data-axis="kind" data-value="modified">~mod 1</button>
+<button class="chip" data-axis="kind" data-value="deleted">-del 0</button>
+</div>
+<div class="chips">
+<button class="chip" data-axis="cls" data-value="now_passes">now passes 17</button>
+<button class="chip" data-axis="cls" data-value="now_fails">now fails 0</button>
+<button class="chip" data-axis="cls" data-value="changed">changed 2</button>
+<button class="chip" data-axis="cls" data-value="same">same 3</button>
+<button class="chip" data-axis="cls" data-value="error">error 0</button>
+</div>
+<details><summary>Release notes (VERSION.md "## 1.1.0" at v1.1.0)</summary><pre class="out">tag: v1.1.0
+
+- Lang: Add `namespace` feature
+- Lang: Add explicit type system
+- Lang: Add `struct` feature
+- Other: Add examples
+  - `e2-00-shortest-path`
+  - `e1-02-union-find`
+</pre></details>
+<div class="legend">✓ pass / ✗ fail / – not applicable (build failed). △ marks a test whose expectation does not hold on the CLI path even with its own version (self-check failed); its pass/fail flips are reported as <b>changed</b>, not as now passes / now fails. "unverified" lists expectations the CLI cannot check (e.g. the phase of a syntax error; semantic errors also pass as syntax errors).</div>
+<h2>Tests</h2>
+<div class="head-row"><span>Kind</span><span>Behavior</span><span>Test</span><span>Type</span><span>v1.0.0</span><span>v1.1.0</span></div>
+<details class="test" data-kind="modified" data-cls="same">
+<summary><span>~mod</span><span>same</span><span class="path">fails/syntax/invalid_token_001</span><span>syntax_error</span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(phase unverified)</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(phase unverified)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/syntax/invalid_token_001</b> (modified — changed: source) <span class="muted">name: test_syntax_error_invalid_token_001</span><br><span class="muted">comment: Invalid token detection / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input changes</h4>
+<pre class="diff"><span class="hdr">--- v1.0.0/.ns</span><span class="hdr">+++ v1.1.0/.ns</span><span class="hunk">@@ -1,4 +1,4 @@</span><span class="ctx"> // Invalid token test</span><span class="ctx"> func: __main() {</span><span class="del">-  @ invalid token</span><span class="add">+  ~ invalid token</span><span class="ctx"> }</span></pre>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">// Invalid token test
+func: __main() {
+  ~ invalid token
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;parse_error&#34;,
+ &#34;phase&#34;: &#34;tokenize&#34;
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">unverified: phase</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: ~
+line:3 column:3
+  ~ invalid token
+  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/syntax/invalid_token_001.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/syntax/invalid_token_001.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">unverified: phase</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: ~
+line:3 column:3
+  ~ invalid token
+  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/syntax/invalid_token_001.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/syntax/invalid_token_001.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+
+<h4>Input: v1.0.0 (secondary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">// Invalid token test
+func: __main() {
+  @ invalid token
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;parse_error&#34;,
+ &#34;phase&#34;: &#34;tokenize&#34;
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">unverified: phase</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:3 column:3
+  @ invalid token
+  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/old/resources/tests/fails/syntax/invalid_token_001.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/old/resources/tests/fails/syntax/invalid_token_001.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">unverified: phase</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;/&#39;
+line:1 column:1
+// Invalid token test
+^
+error: unexpected token &#39;/&#39;
+line:1 column:2
+// Invalid token test
+ ^
+error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:2 column:5
+func: __main() {
+    ^
+... and 4 more errors
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/old/resources/tests/fails/syntax/invalid_token_001.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/old/resources/tests/fails/syntax/invalid_token_001.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +1,13 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:3 column:3</span><span class="del">-  @ invalid token</span><span class="del">-  ^</span><span class="add">+error: unexpected token &#39;/&#39;</span><span class="add">+line:1 column:1</span><span class="add">+// Invalid token test</span><span class="add">+^</span><span class="add">+error: unexpected token &#39;/&#39;</span><span class="add">+line:1 column:2</span><span class="add">+// Invalid token test</span><span class="add">+ ^</span><span class="add">+error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="add">+line:2 column:5</span><span class="add">+func: __main() {</span><span class="add">+    ^</span><span class="add">+... and 4 more errors</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">fails/compile/namespace-duplicate</span><span>compile_error</span><span><span class="fail" title="missing keyword &#39;A$x&#39;">✗ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/namespace-duplicate</b> (added) <span class="muted">name: test_namespace_compile_error_duplicate</span><br><span class="muted">comment: エラー: 名前空間内で同じ変数名を二重定義 / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># エラーケース: 名前空間内で同じ変数名を二重定義 #
+namespace: A {
+  let: x;
+  let: x;
+}
+func: __main() {
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;A$x&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: missing keyword &#39;A$x&#39;; (the CLI shows only the first 3 errors)</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:2 column:10
+namespace: A {
+         ^
+error: unexpected token &#39;{&#39;: expected &#39;;&#39;
+line:2 column:14
+namespace: A {
+             ^
+error: unexpected token &#39;}&#39; (unmatched closing brace or extra code)
+line:5 column:1
+}
+^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/namespace-duplicate.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/namespace-duplicate.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> compile_error <span class="muted">6 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: semantic error: the name &#39;A$x&#39; is already used
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/namespace-duplicate.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/namespace-duplicate.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,12 +1 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:2 column:10</span><span class="del">-namespace: A {</span><span class="del">-         ^</span><span class="del">-error: unexpected token &#39;{&#39;: expected &#39;;&#39;</span><span class="del">-line:2 column:14</span><span class="del">-namespace: A {</span><span class="del">-             ^</span><span class="del">-error: unexpected token &#39;}&#39; (unmatched closing brace or extra code)</span><span class="del">-line:5 column:1</span><span class="del">-}</span><span class="del">-^</span><span class="add">+error: semantic error: the name &#39;A$x&#39; is already used</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">fails/compile/struct-undefined-field</span><span>compile_error</span><span><span class="fail" title="missing keyword &#39;undefined field&#39;">✗ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/struct-undefined-field</b> (added) <span class="muted">name: test_compile_error_struct_undefined_field_001</span><br><span class="muted">comment: Error: undefined struct field / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">struct: Point(x, y);
+
+func: __main() {
+  let: p@Point(1, 2);
+  __puti(p.z);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;undefined field&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: missing keyword &#39;undefined field&#39;; (the CLI shows only the first 3 errors)</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:4 column:9
+  let: p@Point(1, 2);
+        ^
+error: invalid char: .
+line:5 column:11
+  __puti(p.z);
+          ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/struct-undefined-field.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/struct-undefined-field.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> compile_error <span class="muted">7 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: undefined field &#39;z&#39;
+line:5 column:10
+  __puti(p.z);
+         ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/struct-undefined-field.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/struct-undefined-field.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,8 +1,4 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:4 column:9</span><span class="del">-  let: p@Point(1, 2);</span><span class="del">-        ^</span><span class="del">-error: invalid char: .</span><span class="del">-line:5 column:11</span><span class="add">+error: undefined field &#39;z&#39;</span><span class="add">+line:5 column:10</span><span class="ctx">   __puti(p.z);</span><span class="del">-          ^</span><span class="add">+         ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">fails/compile/type-mismatch</span><span>compile_error</span><span><span class="fail" title="missing keyword &#39;type mismatch&#39;">✗ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/type-mismatch</b> (added) <span class="muted">name: test_compile_error_type_mismatch_001</span><br><span class="muted">comment: Error: type annotation mismatch / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">struct: Foo(a);
+
+func: __main() {
+  let: x(1);
+  x = x @ Foo;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;type mismatch&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: missing keyword &#39;type mismatch&#39;; (the CLI shows only the first 3 errors)</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:5 column:9
+  x = x @ Foo;
+        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/type-mismatch.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/type-mismatch.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: type mismatch
+line:5 column:7
+  x = x @ Foo;
+      ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/type-mismatch.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/type-mismatch.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +1,4 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:5 column:9</span><span class="add">+error: type mismatch</span><span class="add">+line:5 column:7</span><span class="ctx">   x = x @ Foo;</span><span class="del">-        ^</span><span class="add">+      ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/namespace-alias</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/namespace-alias</b> (added) <span class="muted">name: test_namespace_alias</span><br><span class="muted">comment: 名前空間内の alias 定義 / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 名前空間内の alias 定義テスト #
+func: double_val(x) { return: x * 2; }
+namespace: Math {
+  alias: double(double_val);
+}
+func: __main() {
+  __trace(0);
+  __assert(Math$double(5) == 10);
+  __assert(Math$double(21) == 42);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:8 column:16
+  __assert(Math$double(5) == 10);
+               ^
+error: invalid char: $
+line:9 column:16
+  __assert(Math$double(21) == 42);
+               ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-alias.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-alias.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 172</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-alias.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-alias.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-alias.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,8 +0,0 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:8 column:16</span><span class="del">-  __assert(Math$double(5) == 10);</span><span class="del">-               ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:9 column:16</span><span class="del">-  __assert(Math$double(21) == 42);</span><span class="del">-               ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/namespace-basic</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/namespace-basic</b> (added) <span class="muted">name: test_namespace_basic</span><br><span class="muted">comment: 名前空間の基本: 変数の定義と修飾アクセス / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 名前空間の基本テスト: 変数の定義と修飾アクセス #
+func: __main() {
+  __trace(0);
+  let: x(1);
+  namespace: A {
+    let: x(2);
+  }
+  __assert(x == 1);
+  __assert(A$x == 2);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:9 column:13
+  __assert(A$x == 2);
+            ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-basic.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-basic.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 94</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-basic.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-basic.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-basic.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +0,0 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:9 column:13</span><span class="del">-  __assert(A$x == 2);</span><span class="del">-            ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/namespace-constexpr</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/namespace-constexpr</b> (added) <span class="muted">name: test_namespace_constexpr</span><br><span class="muted">comment: 名前空間内の constexpr 定義 / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 名前空間内の constexpr 定義テスト #
+namespace: Config {
+  constexpr: MAX_SIZE(100);
+  constexpr: MIN_SIZE(10);
+}
+func: __main() {
+  __trace(0);
+  __assert(Config$MAX_SIZE == 100);
+  __assert(Config$MIN_SIZE == 10);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:8 column:18
+  __assert(Config$MAX_SIZE == 100);
+                 ^
+error: invalid char: $
+line:9 column:18
+  __assert(Config$MIN_SIZE == 10);
+                 ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-constexpr.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-constexpr.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">7 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 74</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-constexpr.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-constexpr.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-constexpr.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,8 +0,0 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:8 column:18</span><span class="del">-  __assert(Config$MAX_SIZE == 100);</span><span class="del">-                 ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:9 column:18</span><span class="del">-  __assert(Config$MIN_SIZE == 10);</span><span class="del">-                 ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/namespace-function</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/namespace-function</b> (added) <span class="muted">name: test_namespace_function</span><br><span class="muted">comment: 名前空間内の関数定義・呼び出し / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 名前空間内の関数定義・呼び出しテスト #
+namespace: Math {
+  func: add(a, b) { return: a + b; }
+  func: mul(a, b) { return: a * b; }
+}
+func: __main() {
+  __trace(0);
+  let: r1(Math$add(3, 4));
+  let: r2(Math$mul(3, 4));
+  __assert(r1 == 7);
+  __assert(r2 == 12);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:8 column:15
+  let: r1(Math$add(3, 4));
+              ^
+error: invalid char: $
+line:9 column:15
+  let: r2(Math$mul(3, 4));
+              ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-function.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-function.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">12 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 218</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-function.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-function.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-function.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,8 +0,0 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:8 column:15</span><span class="del">-  let: r1(Math$add(3, 4));</span><span class="del">-              ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:9 column:15</span><span class="del">-  let: r2(Math$mul(3, 4));</span><span class="del">-              ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/namespace-name-resolution</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/namespace-name-resolution</b> (added) <span class="muted">name: test_namespace_name_resolution</span><br><span class="muted">comment: 名前空間内での名前解決優先順位 / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 名前空間内での名前解決優先順位テスト #
+# 名前空間内では、プレフィックス付きの名前が外側の同名変数より優先される #
+func: __main() {
+  __trace(0);
+  let: x(1);
+  namespace: A {
+    let: x(2);
+    # x は A$x に解決される #
+    __assert(x == 2);
+    # 外側の x は名前空間内でも参照不可ではなく、A$x が優先 #
+    let: z(x + 10);
+    __assert(z == 12);
+  }
+  # 外側の x は変わらない #
+  __assert(x == 1);
+  __assert(A$x == 2);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:16 column:13
+  __assert(A$x == 2);
+            ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-name-resolution.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-name-resolution.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 138</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-name-resolution.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-name-resolution.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-name-resolution.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +0,0 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:16 column:13</span><span class="del">-  __assert(A$x == 2);</span><span class="del">-            ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/namespace-nested</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/namespace-nested</b> (added) <span class="muted">name: test_namespace_nested</span><br><span class="muted">comment: ネストした名前空間 / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># ネストした名前空間のテスト #
+func: __main() {
+  __trace(0);
+  let: x(1);
+  namespace: MySpace {
+    let: x(2);
+    namespace: MySpace2 {
+      let: x(3);
+    }
+    __assert(x == 2);
+    __assert(MySpace2$x == 3);
+  }
+  __assert(x == 1);
+  __assert(MySpace$x == 2);
+  __assert(MySpace$MySpace2$x == 3);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:11 column:22
+    __assert(MySpace2$x == 3);
+                     ^
+error: invalid char: $
+line:14 column:19
+  __assert(MySpace$x == 2);
+                  ^
+error: invalid char: $
+line:15 column:19
+  __assert(MySpace$MySpace2$x == 3);
+                  ^
+... and 1 more errors
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-nested.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-nested.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 148</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-nested.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-nested.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-nested.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,13 +0,0 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:11 column:22</span><span class="del">-    __assert(MySpace2$x == 3);</span><span class="del">-                     ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:14 column:19</span><span class="del">-  __assert(MySpace$x == 2);</span><span class="del">-                  ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:15 column:19</span><span class="del">-  __assert(MySpace$MySpace2$x == 3);</span><span class="del">-                  ^</span><span class="del">-... and 1 more errors</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/namespace-static</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/namespace-static</b> (added) <span class="muted">name: test_namespace_static</span><br><span class="muted">comment: 名前空間内の static 変数 / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 名前空間内の static 変数テスト #
+namespace: Counter {
+  func: next() {
+    static: count(0);
+    count = count + 1;
+    return: count;
+  }
+}
+func: __main() {
+  __trace(0);
+  __assert(Counter$next() == 1);
+  __assert(Counter$next() == 2);
+  __assert(Counter$next() == 3);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:11 column:19
+  __assert(Counter$next() == 1);
+                  ^
+error: invalid char: $
+line:12 column:19
+  __assert(Counter$next() == 2);
+                  ^
+error: invalid char: $
+line:13 column:19
+  __assert(Counter$next() == 3);
+                  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-static.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-static.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 214</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-static.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-static.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-static.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,12 +0,0 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:11 column:19</span><span class="del">-  __assert(Counter$next() == 1);</span><span class="del">-                  ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:12 column:19</span><span class="del">-  __assert(Counter$next() == 2);</span><span class="del">-                  ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:13 column:19</span><span class="del">-  __assert(Counter$next() == 3);</span><span class="del">-                  ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/namespace/namespace-with-scope</span><span>success</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/namespace/namespace-with-scope</b> (added) <span class="muted">name: test_namespace_with_scope</span><br><span class="muted">comment: 名前空間とブロックスコープの組み合わせ / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># 名前空間とブロックスコープの組み合わせテスト #
+func: scoped_test() {
+  namespace: Scope {
+    let: x(10);
+    let: y(20);
+  }
+  __assert(Scope$x == 10);
+  __assert(Scope$y == 20);
+  if: 1 {
+    let: z(30);
+    namespace: Inner {
+      let: a(z + 1);
+    }
+    __assert(Inner$a == 31);
+  };
+}
+func: __main() {
+  __trace(0);
+  scoped_test();
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;trace_hit_counts&#34;: [
+  1
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:7 column:17
+  __assert(Scope$x == 10);
+                ^
+error: invalid char: $
+line:8 column:17
+  __assert(Scope$y == 20);
+                ^
+error: invalid char: $
+line:14 column:19
+    __assert(Inner$a == 31);
+                  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-with-scope.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-with-scope.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">traced: {0: 1}</div>
+<div class="label">total steps: 169</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-with-scope.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-with-scope.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/namespace/namespace-with-scope.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,12 +0,0 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:7 column:17</span><span class="del">-  __assert(Scope$x == 10);</span><span class="del">-                ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:8 column:17</span><span class="del">-  __assert(Scope$y == 20);</span><span class="del">-                ^</span><span class="del">-error: invalid char: $</span><span class="del">-line:14 column:19</span><span class="del">-    __assert(Inner$a == 31);</span><span class="del">-                  ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/struct-basic</span><span>success_io</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/struct-basic</b> (added) <span class="muted">name: test_struct_basic_001</span><br><span class="muted">comment: Struct declaration, initialization, and field access / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">struct: Point(x, y);
+
+func: __main() {
+  let: p@Point(3, 4);
+  __puti(p.x);
+  __putc(10);
+  __puti(p.y);
+  __putc(10);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;3\n4\n&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — now passes</div>
+<div class="label">expected stdout</div><pre class="out">3
+4
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:4 column:9
+  let: p@Point(3, 4);
+        ^
+error: invalid char: .
+line:5 column:11
+  __puti(p.x);
+          ^
+error: invalid char: .
+line:7 column:11
+  __puti(p.y);
+          ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-basic.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-basic.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">8 ms</span></h4>
+<div class="label">stdout</div><pre class="out">3
+4
+</pre>
+<div class="label">total steps: 88</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-basic.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-basic.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-basic.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/stdout</span><span class="hdr">+++ v1.1.0/stdout</span><span class="hunk">@@ -0,0 +1,2 @@</span><span class="add">+3</span><span class="add">+4</span></pre>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,12 +0,0 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:4 column:9</span><span class="del">-  let: p@Point(3, 4);</span><span class="del">-        ^</span><span class="del">-error: invalid char: .</span><span class="del">-line:5 column:11</span><span class="del">-  __puti(p.x);</span><span class="del">-          ^</span><span class="del">-error: invalid char: .</span><span class="del">-line:7 column:11</span><span class="del">-  __puti(p.y);</span><span class="del">-          ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/struct-field-access</span><span>success_io</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/struct-field-access</b> (added) <span class="muted">name: test_struct_field_access_001</span><br><span class="muted">comment: Struct array field access / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">struct: Vec3(data[3]);
+
+func: __main() {
+  let: v@Vec3(1, 2, 3);
+  __puti(v.data[0]);
+  __putc(10);
+  __puti(v.data[1]);
+  __putc(10);
+  __puti(v.data[2]);
+  __putc(10);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;1\n2\n3\n&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — now passes</div>
+<div class="label">expected stdout</div><pre class="out">1
+2
+3
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:4 column:9
+  let: v@Vec3(1, 2, 3);
+        ^
+error: invalid char: .
+line:5 column:11
+  __puti(v.data[0]);
+          ^
+error: invalid char: .
+line:7 column:11
+  __puti(v.data[1]);
+          ^
+... and 1 more errors
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-field-access.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-field-access.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+2
+3
+</pre>
+<div class="label">total steps: 116</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-field-access.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-field-access.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-field-access.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/stdout</span><span class="hdr">+++ v1.1.0/stdout</span><span class="hunk">@@ -0,0 +1,3 @@</span><span class="add">+1</span><span class="add">+2</span><span class="add">+3</span></pre>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,13 +0,0 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:4 column:9</span><span class="del">-  let: v@Vec3(1, 2, 3);</span><span class="del">-        ^</span><span class="del">-error: invalid char: .</span><span class="del">-line:5 column:11</span><span class="del">-  __puti(v.data[0]);</span><span class="del">-          ^</span><span class="del">-error: invalid char: .</span><span class="del">-line:7 column:11</span><span class="del">-  __puti(v.data[1]);</span><span class="del">-          ^</span><span class="del">-... and 1 more errors</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/struct-nested</span><span>success_io</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/struct-nested</b> (added) <span class="muted">name: test_struct_nested_001</span><br><span class="muted">comment: Nested struct field access / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">struct: Inner(a, b);
+struct: Outer(inner@Inner, c);
+
+func: __main() {
+  let: o@Outer(struct: Inner(10, 20), 30);
+  __puti(o.inner.a);
+  __putc(10);
+  __puti(o.inner.b);
+  __putc(10);
+  __puti(o.c);
+  __putc(10);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;10\n20\n30\n&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — now passes</div>
+<div class="label">expected stdout</div><pre class="out">10
+20
+30
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:2 column:20
+struct: Outer(inner@Inner, c);
+                   ^
+error: invalid char: @
+line:5 column:9
+  let: o@Outer(struct: Inner(10, 20), 30);
+        ^
+error: invalid char: .
+line:6 column:11
+  __puti(o.inner.a);
+          ^
+... and 4 more errors
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-nested.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-nested.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">8 ms</span></h4>
+<div class="label">stdout</div><pre class="out">10
+20
+30
+</pre>
+<div class="label">total steps: 114</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-nested.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-nested.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/struct-nested.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/stdout</span><span class="hdr">+++ v1.1.0/stdout</span><span class="hunk">@@ -0,0 +1,3 @@</span><span class="add">+10</span><span class="add">+20</span><span class="add">+30</span></pre>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,13 +0,0 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:2 column:20</span><span class="del">-struct: Outer(inner@Inner, c);</span><span class="del">-                   ^</span><span class="del">-error: invalid char: @</span><span class="del">-line:5 column:9</span><span class="del">-  let: o@Outer(struct: Inner(10, 20), 30);</span><span class="del">-        ^</span><span class="del">-error: invalid char: .</span><span class="del">-line:6 column:11</span><span class="del">-  __puti(o.inner.a);</span><span class="del">-          ^</span><span class="del">-... and 4 more errors</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/type-annotation-basic</span><span>success_io</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/type-annotation-basic</b> (added) <span class="muted">name: test_type_annotation_basic_001</span><br><span class="muted">comment: Type annotation for variables and expressions / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">func: __main() {
+  let: x@int(7);
+  let: y(3);
+  let: z;
+  z = (y @ int) + x;
+  __puti(z);
+  __putc(10);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;10\n&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — now passes</div>
+<div class="label">expected stdout</div><pre class="out">10
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:2 column:9
+  let: x@int(7);
+        ^
+error: invalid char: @
+line:5 column:10
+  z = (y @ int) + x;
+         ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-basic.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-basic.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">8 ms</span></h4>
+<div class="label">stdout</div><pre class="out">10
+</pre>
+<div class="label">total steps: 86</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-basic.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-basic.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-basic.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/stdout</span><span class="hdr">+++ v1.1.0/stdout</span><span class="hunk">@@ -0,0 +1 @@</span><span class="add">+10</span></pre>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,8 +0,0 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:2 column:9</span><span class="del">-  let: x@int(7);</span><span class="del">-        ^</span><span class="del">-error: invalid char: @</span><span class="del">-line:5 column:10</span><span class="del">-  z = (y @ int) + x;</span><span class="del">-         ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/type-annotation-func</span><span>success_io</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/type-annotation-func</b> (added) <span class="muted">name: test_type_annotation_func_001</span><br><span class="muted">comment: Type annotations for function args and return type / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">func: add(a@int, b@int) @ int {
+  return: a + b;
+}
+
+func: __main() {
+  __puti(add(2, 5));
+  __putc(10);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;7\n&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — now passes</div>
+<div class="label">expected stdout</div><pre class="out">7
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:1 column:12
+func: add(a@int, b@int) @ int {
+           ^
+error: invalid char: @
+line:1 column:19
+func: add(a@int, b@int) @ int {
+                  ^
+error: invalid char: @
+line:1 column:25
+func: add(a@int, b@int) @ int {
+                        ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-func.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-func.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">7 ms</span></h4>
+<div class="label">stdout</div><pre class="out">7
+</pre>
+<div class="label">total steps: 114</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-func.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-func.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-annotation-func.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/stdout</span><span class="hdr">+++ v1.1.0/stdout</span><span class="hunk">@@ -0,0 +1 @@</span><span class="add">+7</span></pre>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,12 +0,0 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:1 column:12</span><span class="del">-func: add(a@int, b@int) @ int {</span><span class="del">-           ^</span><span class="del">-error: invalid char: @</span><span class="del">-line:1 column:19</span><span class="del">-func: add(a@int, b@int) @ int {</span><span class="del">-                  ^</span><span class="del">-error: invalid char: @</span><span class="del">-line:1 column:25</span><span class="del">-func: add(a@int, b@int) @ int {</span><span class="del">-                        ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="now_passes">
+<summary><span>+add</span><span>now passes</span><span class="path">passes/type-void-cast</span><span>success_io</span><span><span class="fail" title="status=compile_error">✗ compile_error</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/type-void-cast</b> (added) <span class="muted">name: test_type_void_cast_001</span><br><span class="muted">comment: Explicit void cast using @void / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">func: __main() {
+  let: x(5);
+  x = x + 1;
+  x @ void;
+  __puti(x);
+  __putc(10);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;stdout&#34;: &#34;6\n&#34;
+}</pre></div>
+</div>
+<div class="label">case: default — now passes</div>
+<div class="label">expected stdout</div><pre class="out">6
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">reasons: status=compile_error</div>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: @
+line:4 column:5
+  x @ void;
+    ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-void-cast.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-void-cast.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">stdout</div><pre class="out">6
+</pre>
+<div class="label">total steps: 82</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-void-cast.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-void-cast.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/type-void-cast.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/stdout</span><span class="hdr">+++ v1.1.0/stdout</span><span class="hunk">@@ -0,0 +1 @@</span><span class="add">+6</span></pre>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +0,0 @@</span><span class="del">-error: invalid char: @</span><span class="del">-line:4 column:5</span><span class="del">-  x @ void;</span><span class="del">-    ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="changed">
+<summary><span>+add</span><span>changed</span><span class="path">fails/compile/namespace-undefined-access</span><span>compile_error</span><span><span class="pass" title="">✓ compile_error</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/compile/namespace-undefined-access</b> (added) <span class="muted">name: test_namespace_compile_error_undefined_access</span><br><span class="muted">comment: エラー: 未定義の修飾名へのアクセス / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># エラーケース: 未定義の修飾名へのアクセス #
+func: __main() {
+  let: y(Undefined$x);
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;compile_error&#34;,
+ &#34;contains&#34;: [
+  &#34;Undefined$x&#34;
+ ]
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: invalid char: $
+line:3 column:19
+  let: y(Undefined$x);
+                  ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/namespace-undefined-access.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/namespace-undefined-access.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
+<div class="label">compile diagnostics</div><pre class="out">error: undefined variable: Undefined$x
+line:3 column:10
+  let: y(Undefined$x);
+         ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/namespace-undefined-access.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/compile/namespace-undefined-access.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +1,4 @@</span><span class="del">-error: invalid char: $</span><span class="del">-line:3 column:19</span><span class="add">+error: undefined variable: Undefined$x</span><span class="add">+line:3 column:10</span><span class="ctx">   let: y(Undefined$x);</span><span class="del">-                  ^</span><span class="add">+         ^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="changed">
+<summary><span>+add</span><span>changed</span><span class="path">fails/syntax/struct-invalid-name</span><span>syntax_error</span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(phase unverified)</span></span><span><span class="pass" title="">✓ compile_error</span> <span class="muted">(compile_diagnostics differs; phase unverified)</span></span></summary>
+<div class="body">
+<p><b>resources/tests/fails/syntax/struct-invalid-name</b> (added) <span class="muted">name: test_parse_error_struct_invalid_name_001</span><br><span class="muted">comment: Error: struct name must start with uppercase / std_ext: - / exclude_std_ext: - / exclude_targets: -</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out">struct: point(x);
+
+func: __main() {
+  let: x(0);
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;parse_error&#34;,
+ &#34;phase&#34;: &#34;parse&#34;
+}</pre></div>
+</div>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">unverified: phase</div>
+<div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
+line:1 column:7
+struct: point(x);
+      ^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/syntax/struct-invalid-name.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/syntax/struct-invalid-name.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<div class="label">unverified: phase</div>
+<div class="label">compile diagnostics</div><pre class="out">error: struct name must start with an uppercase letter
+line:1 column:1
+struct: point(x);
+^
+</pre>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/syntax/struct-invalid-name.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/fails/syntax/struct-invalid-name.v1.1.0.ws</pre>
+</div>
+
+</div>
+<div class="label">output diff</div>
+<pre class="diff"><span class="hdr">--- v1.0.0/compile_diagnostics</span><span class="hdr">+++ v1.1.0/compile_diagnostics</span><span class="hunk">@@ -1,4 +1,4 @@</span><span class="del">-error: unexpected token &#39;:&#39;: expected &#39;;&#39;</span><span class="del">-line:1 column:7</span><span class="add">+error: struct name must start with an uppercase letter</span><span class="add">+line:1 column:1</span><span class="ctx"> struct: point(x);</span><span class="del">-      ^</span><span class="add">+^</span></pre>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="same">
+<summary><span>+add</span><span>same</span><span class="path">passes/examples/e1-02-union-find</span><span>success_io</span><span><span class="pass" title="">✓ ok</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/examples/e1-02-union-find</b> (added) <span class="muted">name: test_example_union_find</span><br><span class="muted">comment: - / std_ext: alloc / exclude_std_ext: - / exclude_targets: whitespace</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># Union-Find (Disjoint Set Union) example #
+# Input: n m, then m lines of cmd x y #
+# cmd=0 means unite(x, y), cmd=1 prints connectivity #
+
+func: find(parent, x) {
+  if: *(parent + x) != x {
+    *(parent + x) = find(parent, *(parent + x));
+  };
+  return: *(parent + x);
+}
+
+func: unite(parent, rank, x, y) {
+  let: rx(find(parent, x));
+  let: ry(find(parent, y));
+
+  if: rx == ry {
+    return: 0;
+  };
+
+  if: *(rank + rx) &lt; *(rank + ry) {
+    *(parent + rx) = ry;
+  } else: if: *(rank + rx) &gt; *(rank + ry) {
+    *(parent + ry) = rx;
+  } else: {
+    *(parent + ry) = rx;
+    *(rank + rx) = *(rank + rx) + 1;
+  };
+  return: 1;
+}
+
+func: __main() {
+  let: n(__geti());
+  let: m(__geti());
+  let: parent(__alloc(n));
+  let: rank(__alloc(n));
+
+  let: i(0);
+  while: i &lt; n {
+    *(parent + i) = i;
+    *(rank + i) = 0;
+    i += 1;
+  };
+
+  let: k(0);
+  while: k &lt; m {
+    let: cmd(__geti());
+    let: x(__geti());
+    let: y(__geti());
+
+    if: cmd == 0 {
+      unite(parent, rank, x, y);
+    } else: if: cmd == 1 {
+      if: find(parent, x) == find(parent, y) {
+        __puti(1);
+      } else: {
+        __puti(0);
+      };
+      __putc(&#39;\n&#39;);
+    };
+    k += 1;
+  };
+
+  __free(parent);
+  __free(rank);
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;cases&#34;: [
+  {
+   &#34;name&#34;: &#34;single element no op&#34;,
+   &#34;stdin&#34;: &#34;1\n0\n&#34;,
+   &#34;stdout&#34;: &#34;&#34;
+  },
+  {
+   &#34;name&#34;: &#34;two elements no union&#34;,
+   &#34;stdin&#34;: &#34;2\n1\n1\n0\n1\n&#34;,
+   &#34;stdout&#34;: &#34;0\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;simple union two&#34;,
+   &#34;stdin&#34;: &#34;2\n2\n0\n0\n1\n1\n0\n1\n&#34;,
+   &#34;stdout&#34;: &#34;1\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;three elements linear&#34;,
+   &#34;stdin&#34;: &#34;3\n4\n0\n0\n1\n0\n1\n2\n1\n0\n2\n1\n0\n1\n&#34;,
+   &#34;stdout&#34;: &#34;1\n1\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;three isolated check&#34;,
+   &#34;stdin&#34;: &#34;3\n3\n0\n0\n1\n1\n0\n2\n1\n1\n2\n&#34;,
+   &#34;stdout&#34;: &#34;0\n0\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;multiple components&#34;,
+   &#34;stdin&#34;: &#34;4\n6\n0\n0\n1\n0\n2\n3\n1\n0\n1\n1\n2\n3\n1\n0\n2\n1\n1\n3\n&#34;,
+   &#34;stdout&#34;: &#34;1\n1\n0\n0\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;diamond structure&#34;,
+   &#34;stdin&#34;: &#34;4\n6\n0\n0\n1\n0\n0\n2\n0\n1\n3\n0\n2\n3\n1\n0\n3\n1\n1\n2\n&#34;,
+   &#34;stdout&#34;: &#34;1\n1\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;union same root&#34;,
+   &#34;stdin&#34;: &#34;3\n4\n0\n0\n1\n0\n1\n2\n0\n0\n2\n1\n0\n1\n&#34;,
+   &#34;stdout&#34;: &#34;1\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;all same set&#34;,
+   &#34;stdin&#34;: &#34;5\n6\n0\n0\n1\n0\n1\n2\n0\n2\n3\n0\n3\n4\n1\n0\n4\n1\n1\n3\n&#34;,
+   &#34;stdout&#34;: &#34;1\n1\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;self union check&#34;,
+   &#34;stdin&#34;: &#34;2\n2\n0\n0\n0\n1\n0\n0\n&#34;,
+   &#34;stdout&#34;: &#34;1\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;path compression test&#34;,
+   &#34;stdin&#34;: &#34;5\n5\n0\n0\n1\n0\n1\n2\n0\n2\n3\n0\n3\n4\n1\n0\n4\n&#34;,
+   &#34;stdout&#34;: &#34;1\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;two separate groups&#34;,
+   &#34;stdin&#34;: &#34;6\n8\n0\n0\n1\n0\n1\n2\n0\n3\n4\n0\n4\n5\n1\n0\n2\n1\n3\n5\n1\n0\n3\n1\n2\n4\n&#34;,
+   &#34;stdout&#34;: &#34;1\n1\n0\n0\n&#34;
+  }
+ ]
+}</pre></div>
+</div>
+<div class="label">case: single element no op — same</div>
+<div class="label">stdin</div><pre class="out">1
+0
+</pre>
+<div class="label">expected stdout</div><pre class="out"></pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">15 ms</span></h4>
+<div class="label">total steps: 458</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">14 ms</span></h4>
+<div class="label">total steps: 458</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: two elements no union — same</div>
+<div class="label">stdin</div><pre class="out">2
+1
+1
+0
+1
+</pre>
+<div class="label">expected stdout</div><pre class="out">0
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">0
+</pre>
+<div class="label">total steps: 962</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">stdout</div><pre class="out">0
+</pre>
+<div class="label">total steps: 962</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: simple union two — same</div>
+<div class="label">stdin</div><pre class="out">2
+2
+0
+0
+1
+1
+0
+1
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+</pre>
+<div class="label">total steps: 1844</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">12 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+</pre>
+<div class="label">total steps: 1844</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: three elements linear — same</div>
+<div class="label">stdin</div><pre class="out">3
+4
+0
+0
+1
+0
+1
+2
+1
+0
+2
+1
+0
+1
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+1
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+</pre>
+<div class="label">total steps: 3365</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+</pre>
+<div class="label">total steps: 3365</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: three isolated check — same</div>
+<div class="label">stdin</div><pre class="out">3
+3
+0
+0
+1
+1
+0
+2
+1
+1
+2
+</pre>
+<div class="label">expected stdout</div><pre class="out">0
+0
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">15 ms</span></h4>
+<div class="label">stdout</div><pre class="out">0
+0
+</pre>
+<div class="label">total steps: 2329</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">12 ms</span></h4>
+<div class="label">stdout</div><pre class="out">0
+0
+</pre>
+<div class="label">total steps: 2329</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: multiple components — same</div>
+<div class="label">stdin</div><pre class="out">4
+6
+0
+0
+1
+0
+2
+3
+1
+0
+1
+1
+2
+3
+1
+0
+2
+1
+1
+3
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+1
+0
+0
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+0
+0
+</pre>
+<div class="label">total steps: 4497</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+0
+0
+</pre>
+<div class="label">total steps: 4497</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: diamond structure — same</div>
+<div class="label">stdin</div><pre class="out">4
+6
+0
+0
+1
+0
+0
+2
+0
+1
+3
+0
+2
+3
+1
+0
+3
+1
+1
+2
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+1
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">14 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+</pre>
+<div class="label">total steps: 5235</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+</pre>
+<div class="label">total steps: 5235</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: union same root — same</div>
+<div class="label">stdin</div><pre class="out">3
+4
+0
+0
+1
+0
+1
+2
+0
+0
+2
+1
+0
+1
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+</pre>
+<div class="label">total steps: 3512</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+</pre>
+<div class="label">total steps: 3512</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: all same set — same</div>
+<div class="label">stdin</div><pre class="out">5
+6
+0
+0
+1
+0
+1
+2
+0
+2
+3
+0
+3
+4
+1
+0
+4
+1
+1
+3
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+1
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+</pre>
+<div class="label">total steps: 5399</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">14 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+</pre>
+<div class="label">total steps: 5399</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: self union check — same</div>
+<div class="label">stdin</div><pre class="out">2
+2
+0
+0
+0
+1
+0
+0
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">15 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+</pre>
+<div class="label">total steps: 1531</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">14 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+</pre>
+<div class="label">total steps: 1531</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: path compression test — same</div>
+<div class="label">stdin</div><pre class="out">5
+5
+0
+0
+1
+0
+1
+2
+0
+2
+3
+0
+3
+4
+1
+0
+4
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+</pre>
+<div class="label">total steps: 4608</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+</pre>
+<div class="label">total steps: 4608</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: two separate groups — same</div>
+<div class="label">stdin</div><pre class="out">6
+8
+0
+0
+1
+0
+1
+2
+0
+3
+4
+0
+4
+5
+1
+0
+2
+1
+3
+5
+1
+0
+3
+1
+2
+4
+</pre>
+<div class="label">expected stdout</div><pre class="out">1
+1
+0
+0
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">14 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+0
+0
+</pre>
+<div class="label">total steps: 6329</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">15 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1
+1
+0
+0
+</pre>
+<div class="label">total steps: 6329</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e1-02-union-find.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<details class="test" data-kind="added" data-cls="same">
+<summary><span>+add</span><span>same</span><span class="path">passes/examples/e2-00-shortest-path</span><span>success_io</span><span><span class="pass" title="">✓ ok</span></span><span><span class="pass" title="">✓ ok</span></span></summary>
+<div class="body">
+<p><b>resources/tests/passes/examples/e2-00-shortest-path</b> (added) <span class="muted">name: test_example_shortest_path</span><br><span class="muted">comment: - / std_ext: alloc / exclude_std_ext: - / exclude_targets: whitespace</span></p>
+<h4>Input: v1.1.0 (primary)</h4>
+<div class="cols">
+<div class="box"><h4>source (.ns)</h4><pre class="out"># Dijkstra&#39;s algorithm for shortest path in directed weighted graph #
+# Input: N vertices, S start, T target, M edges, then M edges (u, v, w) #
+# Output: shortest path cost or -1 if unreachable #
+
+# Find the unvisited vertex with minimum distance #
+func: find_min_unvisited(dist, visited, n) {
+  let: min_dist(0x7FFFFFFF);
+  let: min_vertex(-1);
+  let: i(0);
+  while: i &lt; n {
+    if: *(visited + i) == 0 &amp;&amp; *(dist + i) &lt; min_dist {
+      min_dist = *(dist + i);
+      min_vertex = i;
+    };
+    i += 1;
+  };
+  return: min_vertex;
+}
+
+# Dijkstra&#39;s algorithm #
+func: dijkstra(n, s, t, graph, graph_size, graph_cost) {
+  let: dist(__alloc(n));
+  let: visited(__alloc(n));
+  
+  let: i(0);
+  while: i &lt; n {
+    *(dist + i) = 0x7FFFFFFF;
+    *(visited + i) = 0;
+    i += 1;
+  };
+  
+  *(dist + s) = 0;
+  
+  let: count(0);
+  while: count &lt; n {
+    let: u(find_min_unvisited(dist, visited, n));
+    if: u == -1 {
+      count = n;
+    } else: {
+      *(visited + u) = 1;
+      
+      # Relax edges #
+      let: i(0);
+      while: i &lt; *(graph_size + u) {
+        let: v(*(*(graph + u) + i));
+        let: w(*(*(graph_cost + u) + i));
+        let: new_cost(*(dist + u) + w);
+        
+        if: *(visited + v) == 0 &amp;&amp; new_cost &lt; *(dist + v) {
+          *(dist + v) = new_cost;
+        };
+        
+        i += 1;
+      };
+      
+      count += 1;
+    };
+  };
+  
+  let: result(*(dist + t));
+  if: result == 0x7FFFFFFF {
+    result = -1;
+  };
+  
+  __free(dist);
+  __free(visited);
+  
+  return: result;
+}
+
+func: __main() {
+  let: n(__geti());
+  let: s(__geti());
+  let: t(__geti());
+  let: m(__geti());
+  
+  # Allocate adjacency list #
+  let: graph(__alloc(n));
+  let: graph_cost(__alloc(n));
+  let: graph_size(__alloc(n));
+  
+  let: i(0);
+  while: i &lt; n {
+    *(graph + i) = __alloc(m + 1);
+    *(graph_cost + i) = __alloc(m + 1);
+    *(graph_size + i) = 0;
+    i += 1;
+  };
+  
+  # Read edges #
+  let: j(0);
+  while: j &lt; m {
+    let: u(__geti());
+    let: v(__geti());
+    let: w(__geti());
+    
+    # Add edge u -&gt; v with cost w #
+    let: idx(*(graph_size + u));
+    *(*(graph + u) + idx) = v;
+    *(*(graph_cost + u) + idx) = w;
+    *(graph_size + u) = *(graph_size + u) + 1;
+    
+    j += 1;
+  };
+  
+  # Run Dijkstra #
+  let: result(dijkstra(n, s, t, graph, graph_size, graph_cost));
+  __puti(result);
+  __putc(&#39;\n&#39;);
+  
+  # Free memory #
+  i = 0;
+  while: i &lt; n {
+    __free(*(graph + i));
+    __free(*(graph_cost + i));
+    i += 1;
+  };
+  
+  __free(graph);
+  __free(graph_cost);
+  __free(graph_size);
+  
+  return: 0;
+}
+</pre></div>
+<div class="box"><h4>expected (check.json)</h4><pre class="out">{
+ &#34;type&#34;: &#34;success_io&#34;,
+ &#34;cases&#34;: [
+  {
+   &#34;name&#34;: &#34;simple path&#34;,
+   &#34;stdin&#34;: &#34;2\n0\n1\n1\n0\n1\n5\n&#34;,
+   &#34;stdout&#34;: &#34;5\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;single node&#34;,
+   &#34;stdin&#34;: &#34;1\n0\n0\n0\n&#34;,
+   &#34;stdout&#34;: &#34;0\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;unreachable&#34;,
+   &#34;stdin&#34;: &#34;2\n0\n1\n0\n&#34;,
+   &#34;stdout&#34;: &#34;-1\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;triangle shortest&#34;,
+   &#34;stdin&#34;: &#34;3\n0\n2\n3\n0\n1\n1\n1\n2\n1\n0\n2\n10\n&#34;,
+   &#34;stdout&#34;: &#34;2\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;triangle longer path&#34;,
+   &#34;stdin&#34;: &#34;3\n0\n2\n2\n0\n1\n5\n1\n2\n3\n&#34;,
+   &#34;stdout&#34;: &#34;8\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;linear path 4 nodes&#34;,
+   &#34;stdin&#34;: &#34;4\n0\n3\n3\n0\n1\n1\n1\n2\n2\n2\n3\n3\n&#34;,
+   &#34;stdout&#34;: &#34;6\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;multiple shortest paths&#34;,
+   &#34;stdin&#34;: &#34;4\n0\n3\n4\n0\n1\n1\n0\n2\n1\n1\n3\n2\n2\n3\n2\n&#34;,
+   &#34;stdout&#34;: &#34;3\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;diamond graph&#34;,
+   &#34;stdin&#34;: &#34;4\n0\n3\n5\n0\n1\n2\n0\n2\n3\n1\n3\n4\n2\n3\n1\n1\n2\n5\n&#34;,
+   &#34;stdout&#34;: &#34;4\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;start equals target&#34;,
+   &#34;stdin&#34;: &#34;3\n1\n1\n2\n0\n1\n1\n1\n2\n1\n&#34;,
+   &#34;stdout&#34;: &#34;0\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;large weights&#34;,
+   &#34;stdin&#34;: &#34;3\n0\n2\n2\n0\n1\n1000\n1\n2\n500\n&#34;,
+   &#34;stdout&#34;: &#34;1500\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;complete graph 3 nodes&#34;,
+   &#34;stdin&#34;: &#34;3\n0\n2\n6\n0\n1\n1\n0\n2\n10\n1\n0\n1\n1\n2\n1\n2\n0\n1\n2\n1\n3\n&#34;,
+   &#34;stdout&#34;: &#34;2\n&#34;
+  },
+  {
+   &#34;name&#34;: &#34;reverse edge ordering&#34;,
+   &#34;stdin&#34;: &#34;4\n0\n3\n6\n3\n2\n1\n2\n1\n1\n1\n0\n1\n0\n1\n5\n2\n3\n2\n1\n3\n1\n&#34;,
+   &#34;stdout&#34;: &#34;6\n&#34;
+  }
+ ]
+}</pre></div>
+</div>
+<div class="label">case: simple path — same</div>
+<div class="label">stdin</div><pre class="out">2
+0
+1
+1
+0
+1
+5
+</pre>
+<div class="label">expected stdout</div><pre class="out">5
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">17 ms</span></h4>
+<div class="label">stdout</div><pre class="out">5
+</pre>
+<div class="label">total steps: 3089</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">17 ms</span></h4>
+<div class="label">stdout</div><pre class="out">5
+</pre>
+<div class="label">total steps: 3089</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: single node — same</div>
+<div class="label">stdin</div><pre class="out">1
+0
+0
+0
+</pre>
+<div class="label">expected stdout</div><pre class="out">0
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">17 ms</span></h4>
+<div class="label">stdout</div><pre class="out">0
+</pre>
+<div class="label">total steps: 1767</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">15 ms</span></h4>
+<div class="label">stdout</div><pre class="out">0
+</pre>
+<div class="label">total steps: 1767</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: unreachable — same</div>
+<div class="label">stdin</div><pre class="out">2
+0
+1
+0
+</pre>
+<div class="label">expected stdout</div><pre class="out">-1
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">15 ms</span></h4>
+<div class="label">stdout</div><pre class="out">-1
+</pre>
+<div class="label">total steps: 2646</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">14 ms</span></h4>
+<div class="label">stdout</div><pre class="out">-1
+</pre>
+<div class="label">total steps: 2646</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: triangle shortest — same</div>
+<div class="label">stdin</div><pre class="out">3
+0
+2
+3
+0
+1
+1
+1
+2
+1
+0
+2
+10
+</pre>
+<div class="label">expected stdout</div><pre class="out">2
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">16 ms</span></h4>
+<div class="label">stdout</div><pre class="out">2
+</pre>
+<div class="label">total steps: 4898</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">12 ms</span></h4>
+<div class="label">stdout</div><pre class="out">2
+</pre>
+<div class="label">total steps: 4898</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: triangle longer path — same</div>
+<div class="label">stdin</div><pre class="out">3
+0
+2
+2
+0
+1
+5
+1
+2
+3
+</pre>
+<div class="label">expected stdout</div><pre class="out">8
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">15 ms</span></h4>
+<div class="label">stdout</div><pre class="out">8
+</pre>
+<div class="label">total steps: 4504</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">stdout</div><pre class="out">8
+</pre>
+<div class="label">total steps: 4504</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: linear path 4 nodes — same</div>
+<div class="label">stdin</div><pre class="out">4
+0
+3
+3
+0
+1
+1
+1
+2
+2
+2
+3
+3
+</pre>
+<div class="label">expected stdout</div><pre class="out">6
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">17 ms</span></h4>
+<div class="label">stdout</div><pre class="out">6
+</pre>
+<div class="label">total steps: 6172</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
+<div class="label">stdout</div><pre class="out">6
+</pre>
+<div class="label">total steps: 6172</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: multiple shortest paths — same</div>
+<div class="label">stdin</div><pre class="out">4
+0
+3
+4
+0
+1
+1
+0
+2
+1
+1
+3
+2
+2
+3
+2
+</pre>
+<div class="label">expected stdout</div><pre class="out">3
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">16 ms</span></h4>
+<div class="label">stdout</div><pre class="out">3
+</pre>
+<div class="label">total steps: 6490</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">stdout</div><pre class="out">3
+</pre>
+<div class="label">total steps: 6490</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: diamond graph — same</div>
+<div class="label">stdin</div><pre class="out">4
+0
+3
+5
+0
+1
+2
+0
+2
+3
+1
+3
+4
+2
+3
+1
+1
+2
+5
+</pre>
+<div class="label">expected stdout</div><pre class="out">4
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">17 ms</span></h4>
+<div class="label">stdout</div><pre class="out">4
+</pre>
+<div class="label">total steps: 6836</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">stdout</div><pre class="out">4
+</pre>
+<div class="label">total steps: 6836</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: start equals target — same</div>
+<div class="label">stdin</div><pre class="out">3
+1
+1
+2
+0
+1
+1
+1
+2
+1
+</pre>
+<div class="label">expected stdout</div><pre class="out">0
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">15 ms</span></h4>
+<div class="label">stdout</div><pre class="out">0
+</pre>
+<div class="label">total steps: 4235</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<div class="label">stdout</div><pre class="out">0
+</pre>
+<div class="label">total steps: 4235</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: large weights — same</div>
+<div class="label">stdin</div><pre class="out">3
+0
+2
+2
+0
+1
+1000
+1
+2
+500
+</pre>
+<div class="label">expected stdout</div><pre class="out">1500
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">16 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1500
+</pre>
+<div class="label">total steps: 4504</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">1500
+</pre>
+<div class="label">total steps: 4504</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: complete graph 3 nodes — same</div>
+<div class="label">stdin</div><pre class="out">3
+0
+2
+6
+0
+1
+1
+0
+2
+10
+1
+0
+1
+1
+2
+1
+2
+0
+1
+2
+1
+3
+</pre>
+<div class="label">expected stdout</div><pre class="out">2
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">18 ms</span></h4>
+<div class="label">stdout</div><pre class="out">2
+</pre>
+<div class="label">total steps: 5783</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">13 ms</span></h4>
+<div class="label">stdout</div><pre class="out">2
+</pre>
+<div class="label">total steps: 5783</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+<div class="label">case: reverse edge ordering — same</div>
+<div class="label">stdin</div><pre class="out">4
+0
+3
+6
+3
+2
+1
+2
+1
+1
+1
+0
+1
+0
+1
+5
+2
+3
+2
+1
+3
+1
+</pre>
+<div class="label">expected stdout</div><pre class="out">6
+</pre>
+<div class="cols">
+<div class="box">
+<h4>v1.0.0: <span class="pass">✓ pass</span> ok <span class="muted">16 ms</span></h4>
+<div class="label">stdout</div><pre class="out">6
+</pre>
+<div class="label">total steps: 7057</div>
+<pre class="cmd">$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws
+$ &lt;work&gt;/bin/530e8195a3e787b1e4e0daa0e2729734f7320e7f/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.0.0.ws</pre>
+</div>
+
+<div class="box">
+<h4>v1.1.0: <span class="pass">✓ pass</span> ok <span class="muted">12 ms</span></h4>
+<div class="label">stdout</div><pre class="out">6
+</pre>
+<div class="label">total steps: 7057</div>
+<pre class="cmd">$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/nospace20 --mode compile --no-std-ext --std-ext debug --std-ext alloc &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.ns -o &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws
+$ &lt;work&gt;/bin/6e9812755d05c36a7728d130eeff277e639b7865/whitespace20 --std-ext debug --debug --max-steps 1000000 &lt;work&gt;/inputs/v1.0.0..v1.1.0/new/resources/tests/passes/examples/e2-00-shortest-path.v1.1.0.ws</pre>
+</div>
+
+</div>
+
+
+
+</div>
+</details>
+
+<script>
+(function () {
+  var active = { kind: new Set(), cls: new Set() };
+  function apply() {
+    document.querySelectorAll('details.test').forEach(function (row) {
+      var okKind = active.kind.size === 0 || active.kind.has(row.dataset.kind);
+      var okCls = active.cls.size === 0 || active.cls.has(row.dataset.cls);
+      row.classList.toggle('hidden', !(okKind && okCls));
+    });
+  }
+  document.querySelectorAll('button.chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var set = active[chip.dataset.axis];
+      var value = chip.dataset.value;
+      if (set.has(value)) { set.delete(value); } else { set.add(value); }
+      chip.classList.toggle('on', set.has(value));
+      apply();
+    });
+  });
+})();
+</script>
+</body>
+</html>

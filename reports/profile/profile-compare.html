@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whitespace VM Profile Report</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    background: #f5f5f5;
+    color: #333;
+    margin: 0;
+    padding: 16px;
+  }
+  h1 { font-size: 1.4em; margin-bottom: 4px; }
+  h2 { font-size: 1.1em; margin-top: 24px; margin-bottom: 8px; border-bottom: 2px solid #ddd; padding-bottom: 4px; }
+  h3 { font-size: 1.0em; margin: 12px 0 4px; }
+  p.subtitle { color: #666; margin: 0 0 16px; font-size: 0.9em; }
+  .table-wrap { overflow-x: auto; }
+  table {
+    border-collapse: collapse;
+    min-width: 100%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+  th, td {
+    border: 1px solid #ddd;
+    padding: 6px 10px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  th {
+    background: #4a6fa5;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    text-align: center;
+  }
+  th:hover { background: #3a5f95; }
+  th.sorted-asc::after { content: " ▲"; }
+  th.sorted-desc::after { content: " ▼"; }
+  tr:nth-child(even) { background: #f9f9f9; }
+  tr:hover { background: #eef3fb; }
+  tfoot tr { background: #e8edf5 !important; font-weight: bold; }
+  tfoot td { border-top: 2px solid #aaa; }
+  td.name-col { text-align: left; cursor: pointer; color: #2a5db0; }
+  td.name-col:hover { text-decoration: underline; }
+  td.result-col { text-align: center; }
+  .better { color: #1a7a1a; font-weight: bold; }
+  .worse  { color: #b02020; font-weight: bold; }
+  .error-row td { color: #b02020; font-style: italic; }
+  .detail-section {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    margin: 8px 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+  }
+  .detail-header {
+    padding: 8px 12px;
+    background: #e8edf5;
+    cursor: pointer;
+    font-weight: bold;
+    user-select: none;
+    border-radius: 4px 4px 0 0;
+  }
+  .detail-header:hover { background: #d8e2f0; }
+  .detail-body { padding: 12px; display: none; }
+  .detail-body.open { display: block; }
+  .instr-bar-container { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  .instr-bar-label { width: 130px; text-align: right; font-size: 0.85em; color: #555; }
+  .instr-bar-wrap { flex: 1; background: #eee; border-radius: 3px; overflow: hidden; height: 14px; }
+  .instr-bar { background: #4a6fa5; height: 14px; border-radius: 3px; min-width: 0; }
+  .instr-bar-value { width: 60px; font-size: 0.85em; color: #333; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
+  .stat-item { background: #f2f5fb; border-radius: 4px; padding: 6px 10px; }
+  .stat-label { font-size: 0.8em; color: #666; }
+  .stat-value { font-size: 1.1em; font-weight: bold; color: #2a5db0; }
+  .missing { color: #aaa; font-style: italic; }
+  footer { margin-top: 32px; font-size: 0.8em; color: #aaa; }
+</style>
+</head>
+<body>
+
+<h1>Whitespace VM Profile Comparison</h1>
+<p class="subtitle">Sources: c468v0 vs c470v0 vs c519v0 vs c536v0 vs c741v0 &nbsp;|&nbsp; Generated: 2026-10-25 15:20:22</p>
+<h2>Comparison Tables</h2>
+<h2>Steps</h2>
+<div class="table-wrap">
+<table class="sortable">
+<thead><tr><th>Name</th>
+<th>c468v0</th>
+<th>c470v0</th>
+<th>c519v0</th>
+<th>c536v0</th>
+<th>c741v0</th>
+<th>Diff (c741v0 vs c468v0)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td class="name-col" data-detail="detail-0">examples/e0-00-puts</td>
+<td data-v="829">829</td>
+<td data-v="829">829</td>
+<td data-v="698">698</td>
+<td data-v="592">592</td>
+<td data-v="592">592</td>
+<td><span class="better">-237 (-28.6%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-1">examples/e0-01-fibonacci</td>
+<td data-v="11750">11750</td>
+<td data-v="11750">11750</td>
+<td data-v="10653">10653</td>
+<td data-v="9210">9210</td>
+<td data-v="9210">9210</td>
+<td><span class="better">-2540 (-21.6%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-2">examples/e1-00-qsort</td>
+<td data-v="5957">5957</td>
+<td data-v="5957">5957</td>
+<td data-v="5354">5354</td>
+<td data-v="4816">4816</td>
+<td data-v="4816">4816</td>
+<td><span class="better">-1141 (-19.2%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-3">examples/e1-01-queue</td>
+<td data-v="2385">2385</td>
+<td data-v="2385">2385</td>
+<td data-v="2167">2167</td>
+<td data-v="1801">1801</td>
+<td data-v="1801">1801</td>
+<td><span class="better">-584 (-24.5%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-4">integration/integ_001</td>
+<td data-v="1008">1008</td>
+<td data-v="988">988</td>
+<td data-v="988">988</td>
+<td data-v="744">744</td>
+<td data-v="744">744</td>
+<td><span class="better">-264 (-26.2%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-5">examples/e1-02-union-find</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-6">examples/e2-00-shortest-path</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+</tbody>
+<tfoot><tr>
+<td class="name-col" style="cursor:default"><strong>Total</strong></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span>N/A</span></td>
+</tr></tfoot>
+</table></div>
+<h2>Instructions</h2>
+<div class="table-wrap">
+<table class="sortable">
+<thead><tr><th>Name</th>
+<th>c468v0</th>
+<th>c470v0</th>
+<th>c519v0</th>
+<th>c536v0</th>
+<th>c741v0</th>
+<th>Diff (c741v0 vs c468v0)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td class="name-col" data-detail="detail-0">examples/e0-00-puts</td>
+<td data-v="364">364</td>
+<td data-v="364">364</td>
+<td data-v="359">359</td>
+<td data-v="248">248</td>
+<td data-v="248">248</td>
+<td><span class="better">-116 (-31.9%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-1">examples/e0-01-fibonacci</td>
+<td data-v="225">225</td>
+<td data-v="225">225</td>
+<td data-v="215">215</td>
+<td data-v="223">223</td>
+<td data-v="223">223</td>
+<td><span class="better">-2 (-0.9%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-2">examples/e1-00-qsort</td>
+<td data-v="617">617</td>
+<td data-v="617">617</td>
+<td data-v="604">604</td>
+<td data-v="524">524</td>
+<td data-v="524">524</td>
+<td><span class="better">-93 (-15.1%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-3">examples/e1-01-queue</td>
+<td data-v="343">343</td>
+<td data-v="343">343</td>
+<td data-v="332">332</td>
+<td data-v="286">286</td>
+<td data-v="286">286</td>
+<td><span class="better">-57 (-16.6%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-4">integration/integ_001</td>
+<td data-v="389">389</td>
+<td data-v="373">373</td>
+<td data-v="373">373</td>
+<td data-v="280">280</td>
+<td data-v="280">280</td>
+<td><span class="better">-109 (-28.0%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-5">examples/e1-02-union-find</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-6">examples/e2-00-shortest-path</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+</tbody>
+<tfoot><tr>
+<td class="name-col" style="cursor:default"><strong>Total</strong></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span>N/A</span></td>
+</tr></tfoot>
+</table></div>
+<h2>WS Size</h2>
+<div class="table-wrap">
+<table class="sortable">
+<thead><tr><th>Name</th>
+<th>c468v0</th>
+<th>c470v0</th>
+<th>c519v0</th>
+<th>c536v0</th>
+<th>c741v0</th>
+<th>Diff (c741v0 vs c468v0)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td class="name-col" data-detail="detail-0">examples/e0-00-puts</td>
+<td data-v="1771">1771</td>
+<td data-v="1771">1771</td>
+<td data-v="1747">1747</td>
+<td data-v="1286">1286</td>
+<td data-v="1286">1286</td>
+<td><span class="better">-485 (-27.4%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-1">examples/e0-01-fibonacci</td>
+<td data-v="1151">1151</td>
+<td data-v="1151">1151</td>
+<td data-v="1118">1118</td>
+<td data-v="1239">1239</td>
+<td data-v="1239">1239</td>
+<td><span class="worse">+88 (+7.6%) ▲</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-2">examples/e1-00-qsort</td>
+<td data-v="3035">3035</td>
+<td data-v="3035">3035</td>
+<td data-v="3042">3042</td>
+<td data-v="2710">2710</td>
+<td data-v="2710">2710</td>
+<td><span class="better">-325 (-10.7%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-3">examples/e1-01-queue</td>
+<td data-v="1813">1813</td>
+<td data-v="1813">1813</td>
+<td data-v="1787">1787</td>
+<td data-v="1663">1663</td>
+<td data-v="1663">1663</td>
+<td><span class="better">-150 (-8.3%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-4">integration/integ_001</td>
+<td data-v="1853">1853</td>
+<td data-v="1785">1785</td>
+<td data-v="1785">1785</td>
+<td data-v="1460">1460</td>
+<td data-v="1460">1460</td>
+<td><span class="better">-393 (-21.2%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-5">examples/e1-02-union-find</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-6">examples/e2-00-shortest-path</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+</tbody>
+<tfoot><tr>
+<td class="name-col" style="cursor:default"><strong>Total</strong></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span>N/A</span></td>
+</tr></tfoot>
+</table></div>
+<h2>Heap Addrs</h2>
+<div class="table-wrap">
+<table class="sortable">
+<thead><tr><th>Name</th>
+<th>c468v0</th>
+<th>c470v0</th>
+<th>c519v0</th>
+<th>c536v0</th>
+<th>c741v0</th>
+<th>Diff (c741v0 vs c468v0)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td class="name-col" data-detail="detail-0">examples/e0-00-puts</td>
+<td data-v="15">15</td>
+<td data-v="15">15</td>
+<td data-v="15">15</td>
+<td data-v="15">15</td>
+<td data-v="15">15</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-1">examples/e0-01-fibonacci</td>
+<td data-v="13">13</td>
+<td data-v="13">13</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td><span class="better">-1 (-7.7%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-2">examples/e1-00-qsort</td>
+<td data-v="31">31</td>
+<td data-v="31">31</td>
+<td data-v="31">31</td>
+<td data-v="31">31</td>
+<td data-v="31">31</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-3">examples/e1-01-queue</td>
+<td data-v="13">13</td>
+<td data-v="13">13</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td><span class="better">-1 (-7.7%) ▼</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-4">integration/integ_001</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-5">examples/e1-02-union-find</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-6">examples/e2-00-shortest-path</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+</tbody>
+<tfoot><tr>
+<td class="name-col" style="cursor:default"><strong>Total</strong></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span>N/A</span></td>
+</tr></tfoot>
+</table></div>
+<h2>Max Stack</h2>
+<div class="table-wrap">
+<table class="sortable">
+<thead><tr><th>Name</th>
+<th>c468v0</th>
+<th>c470v0</th>
+<th>c519v0</th>
+<th>c536v0</th>
+<th>c741v0</th>
+<th>Diff (c741v0 vs c468v0)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td class="name-col" data-detail="detail-0">examples/e0-00-puts</td>
+<td data-v="8">8</td>
+<td data-v="8">8</td>
+<td data-v="8">8</td>
+<td data-v="8">8</td>
+<td data-v="8">8</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-1">examples/e0-01-fibonacci</td>
+<td data-v="17">17</td>
+<td data-v="17">17</td>
+<td data-v="17">17</td>
+<td data-v="17">17</td>
+<td data-v="17">17</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-2">examples/e1-00-qsort</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td data-v="12">12</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-3">examples/e1-01-queue</td>
+<td data-v="8">8</td>
+<td data-v="8">8</td>
+<td data-v="8">8</td>
+<td data-v="8">8</td>
+<td data-v="8">8</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-4">integration/integ_001</td>
+<td data-v="10">10</td>
+<td data-v="10">10</td>
+<td data-v="10">10</td>
+<td data-v="10">10</td>
+<td data-v="10">10</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-5">examples/e1-02-union-find</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-6">examples/e2-00-shortest-path</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+</tbody>
+<tfoot><tr>
+<td class="name-col" style="cursor:default"><strong>Total</strong></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span>N/A</span></td>
+</tr></tfoot>
+</table></div>
+<h2>Max Call</h2>
+<div class="table-wrap">
+<table class="sortable">
+<thead><tr><th>Name</th>
+<th>c468v0</th>
+<th>c470v0</th>
+<th>c519v0</th>
+<th>c536v0</th>
+<th>c741v0</th>
+<th>Diff (c741v0 vs c468v0)</th>
+</tr></thead>
+<tbody>
+<tr>
+<td class="name-col" data-detail="detail-0">examples/e0-00-puts</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-1">examples/e0-01-fibonacci</td>
+<td data-v="11">11</td>
+<td data-v="11">11</td>
+<td data-v="11">11</td>
+<td data-v="11">11</td>
+<td data-v="11">11</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-2">examples/e1-00-qsort</td>
+<td data-v="6">6</td>
+<td data-v="6">6</td>
+<td data-v="6">6</td>
+<td data-v="6">6</td>
+<td data-v="6">6</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-3">examples/e1-01-queue</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-4">integration/integ_001</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td data-v="3">3</td>
+<td><span>±0</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-5">examples/e1-02-union-find</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+<tr>
+<td class="name-col" data-detail="detail-6">examples/e2-00-shortest-path</td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td data-v=""><span class='missing'>N/A</span></td>
+<td><span>N/A</span></td>
+</tr>
+</tbody>
+<tfoot><tr>
+<td class="name-col" style="cursor:default"><strong>Total</strong></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span class='missing'>—</span></td>
+<td><span>N/A</span></td>
+</tr></tfoot>
+</table></div>
+<h2>Details</h2>
+<div class="detail-section">
+<div class="detail-header">▶ examples/e0-00-puts</div>
+<div class="detail-body" id="detail-0">
+<div class="two-col">
+<div><h3>c468v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">272</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">4</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">24</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">52</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:43%"></div></div><div class="instr-bar-value">119</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">34</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:61%"></div></div><div class="instr-bar-value">168</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:16%"></div></div><div class="instr-bar-value">46</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">18</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">14</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">24</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">18</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c470v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">272</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">4</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">24</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">52</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:43%"></div></div><div class="instr-bar-value">119</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">34</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:61%"></div></div><div class="instr-bar-value">168</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:16%"></div></div><div class="instr-bar-value">46</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">18</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">14</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">24</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">18</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c519v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">236</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">4</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">13</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:16%"></div></div><div class="instr-bar-value">40</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:50%"></div></div><div class="instr-bar-value">119</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">34</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:71%"></div></div><div class="instr-bar-value">168</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:9%"></div></div><div class="instr-bar-value">22</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">14</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c536v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">197</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">4</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">13</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:13%"></div></div><div class="instr-bar-value">26</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:47%"></div></div><div class="instr-bar-value">94</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:17%"></div></div><div class="instr-bar-value">34</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:73%"></div></div><div class="instr-bar-value">144</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:10%"></div></div><div class="instr-bar-value">20</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c741v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">197</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">4</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">13</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:13%"></div></div><div class="instr-bar-value">26</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:47%"></div></div><div class="instr-bar-value">94</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:17%"></div></div><div class="instr-bar-value">34</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:73%"></div></div><div class="instr-bar-value">144</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:10%"></div></div><div class="instr-bar-value">20</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+</div>
+</div></div>
+<div class="detail-section">
+<div class="detail-header">▶ examples/e0-01-fibonacci</div>
+<div class="detail-body" id="detail-1">
+<div class="two-col">
+<div><h3>c468v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">3235</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">3</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">220</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:35%"></div></div><div class="instr-bar-value">1149</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">475</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:21%"></div></div><div class="instr-bar-value">711</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:13%"></div></div><div class="instr-bar-value">435</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:17%"></div></div><div class="instr-bar-value">552</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:40%"></div></div><div class="instr-bar-value">1315</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:42%"></div></div><div class="instr-bar-value">1388</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:23%"></div></div><div class="instr-bar-value">766</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">3</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">620</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">109</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:23%"></div></div><div class="instr-bar-value">766</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+</div>
+<div><h3>c470v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">3235</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">3</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">220</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:35%"></div></div><div class="instr-bar-value">1149</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">475</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:21%"></div></div><div class="instr-bar-value">711</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:13%"></div></div><div class="instr-bar-value">435</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:17%"></div></div><div class="instr-bar-value">552</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:40%"></div></div><div class="instr-bar-value">1315</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:42%"></div></div><div class="instr-bar-value">1388</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:23%"></div></div><div class="instr-bar-value">766</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">3</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">620</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">109</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:23%"></div></div><div class="instr-bar-value">766</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+</div>
+<div><h3>c519v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">2905</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">3</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:7%"></div></div><div class="instr-bar-value">220</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:35%"></div></div><div class="instr-bar-value">1040</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">366</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:24%"></div></div><div class="instr-bar-value">710</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:11%"></div></div><div class="instr-bar-value">326</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">551</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:45%"></div></div><div class="instr-bar-value">1313</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:40%"></div></div><div class="instr-bar-value">1170</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:22%"></div></div><div class="instr-bar-value">657</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">112</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:17%"></div></div><div class="instr-bar-value">511</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">109</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:22%"></div></div><div class="instr-bar-value">657</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+</div>
+<div><h3>c536v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">2602</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">3</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">220</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:33%"></div></div><div class="instr-bar-value">877</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">113</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:26%"></div></div><div class="instr-bar-value">689</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:11%"></div></div><div class="instr-bar-value">305</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:21%"></div></div><div class="instr-bar-value">551</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:48%"></div></div><div class="instr-bar-value">1271</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:38%"></div></div><div class="instr-bar-value">997</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">330</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:11%"></div></div><div class="instr-bar-value">307</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">503</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">109</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">330</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+</div>
+<div><h3>c741v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">2602</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">3</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">220</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:33%"></div></div><div class="instr-bar-value">877</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">113</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:26%"></div></div><div class="instr-bar-value">689</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:11%"></div></div><div class="instr-bar-value">305</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:21%"></div></div><div class="instr-bar-value">551</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:48%"></div></div><div class="instr-bar-value">1271</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:38%"></div></div><div class="instr-bar-value">997</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">330</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:11%"></div></div><div class="instr-bar-value">307</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">503</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">109</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">330</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+</div>
+</div>
+</div></div>
+<div class="detail-section">
+<div class="detail-header">▶ examples/e1-00-qsort</div>
+<div class="detail-body" id="detail-2">
+<div class="two-col">
+<div><h3>c468v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">1856</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">31</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">285</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:16%"></div></div><div class="instr-bar-value">315</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:41%"></div></div><div class="instr-bar-value">773</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">95</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">282</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:71%"></div></div><div class="instr-bar-value">1331</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">355</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">166</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">51</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">166</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">11</div></div>
+</div>
+<div><h3>c470v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">1856</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">31</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">285</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:16%"></div></div><div class="instr-bar-value">315</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:41%"></div></div><div class="instr-bar-value">773</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">95</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">282</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:71%"></div></div><div class="instr-bar-value">1331</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">355</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">166</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">51</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">166</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">11</div></div>
+</div>
+<div><h3>c519v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">1689</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">31</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">256</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:13%"></div></div><div class="instr-bar-value">233</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:45%"></div></div><div class="instr-bar-value">772</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">95</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:16%"></div></div><div class="instr-bar-value">281</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:78%"></div></div><div class="instr-bar-value">1329</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">245</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">84</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">86</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">84</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">11</div></div>
+</div>
+<div><h3>c536v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">1513</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">31</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:16%"></div></div><div class="instr-bar-value">256</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:9%"></div></div><div class="instr-bar-value">143</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:45%"></div></div><div class="instr-bar-value">686</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">95</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">281</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:75%"></div></div><div class="instr-bar-value">1149</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">242</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">84</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">83</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">84</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">11</div></div>
+</div>
+<div><h3>c741v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">1513</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">31</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:16%"></div></div><div class="instr-bar-value">256</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:9%"></div></div><div class="instr-bar-value">143</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:45%"></div></div><div class="instr-bar-value">686</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">95</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">281</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:75%"></div></div><div class="instr-bar-value">1149</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">242</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">84</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">83</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">84</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">10</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">11</div></div>
+</div>
+</div>
+</div></div>
+<div class="detail-section">
+<div class="detail-header">▶ examples/e1-01-queue</div>
+<div class="detail-body" id="detail-3">
+<div class="two-col">
+<div><h3>c468v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">712</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">133</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:22%"></div></div><div class="instr-bar-value">159</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:22%"></div></div><div class="instr-bar-value">160</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">14</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">129</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:52%"></div></div><div class="instr-bar-value">373</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:31%"></div></div><div class="instr-bar-value">222</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">105</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">33</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:11%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">105</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">8</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">15</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c470v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">712</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">133</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:22%"></div></div><div class="instr-bar-value">159</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:22%"></div></div><div class="instr-bar-value">160</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">14</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">129</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:52%"></div></div><div class="instr-bar-value">373</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:31%"></div></div><div class="instr-bar-value">222</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">105</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">33</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:11%"></div></div><div class="instr-bar-value">82</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">105</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">8</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">15</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c519v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">637</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">125</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:22%"></div></div><div class="instr-bar-value">144</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:22%"></div></div><div class="instr-bar-value">145</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:7%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">14</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:17%"></div></div><div class="instr-bar-value">114</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:53%"></div></div><div class="instr-bar-value">343</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:31%"></div></div><div class="instr-bar-value">199</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">90</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:6%"></div></div><div class="instr-bar-value">41</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:10%"></div></div><div class="instr-bar-value">67</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:14%"></div></div><div class="instr-bar-value">90</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">8</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">15</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c536v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">546</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">23</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">103</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:9%"></div></div><div class="instr-bar-value">52</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:23%"></div></div><div class="instr-bar-value">131</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">14</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:20%"></div></div><div class="instr-bar-value">114</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:52%"></div></div><div class="instr-bar-value">284</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:31%"></div></div><div class="instr-bar-value">174</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">67</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:13%"></div></div><div class="instr-bar-value">75</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">8</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">15</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c741v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">546</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">23</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">103</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:9%"></div></div><div class="instr-bar-value">52</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:23%"></div></div><div class="instr-bar-value">131</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">14</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:20%"></div></div><div class="instr-bar-value">114</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:52%"></div></div><div class="instr-bar-value">284</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:31%"></div></div><div class="instr-bar-value">174</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:12%"></div></div><div class="instr-bar-value">67</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:13%"></div></div><div class="instr-bar-value">75</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">30</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:8%"></div></div><div class="instr-bar-value">45</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">8</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">15</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+</div>
+</div></div>
+<div class="detail-section">
+<div class="detail-header">▶ integration/integ_001</div>
+<div class="detail-body" id="detail-4">
+<div class="two-col">
+<div><h3>c468v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">357</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">5</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:7%"></div></div><div class="instr-bar-value">26</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:18%"></div></div><div class="instr-bar-value">67</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:42%"></div></div><div class="instr-bar-value">153</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">2</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:17%"></div></div><div class="instr-bar-value">61</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:69%"></div></div><div class="instr-bar-value">249</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:7%"></div></div><div class="instr-bar-value">26</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c470v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">352</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">21</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">67</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:43%"></div></div><div class="instr-bar-value">153</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">2</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:70%"></div></div><div class="instr-bar-value">249</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:7%"></div></div><div class="instr-bar-value">26</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c519v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">352</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:1%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:5%"></div></div><div class="instr-bar-value">21</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:19%"></div></div><div class="instr-bar-value">67</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:43%"></div></div><div class="instr-bar-value">153</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">2</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:15%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:70%"></div></div><div class="instr-bar-value">249</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:7%"></div></div><div class="instr-bar-value">26</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c536v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">266</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:7%"></div></div><div class="instr-bar-value">21</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">13</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:45%"></div></div><div class="instr-bar-value">121</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">2</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:21%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:69%"></div></div><div class="instr-bar-value">185</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:9%"></div></div><div class="instr-bar-value">24</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">9</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">9</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">9</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+<div><h3>c741v0</h3>
+<div class="instr-bar-container"><div class="instr-bar-label">push</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:100%"></div></div><div class="instr-bar-value">266</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">duplicate</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">copy</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:2%"></div></div><div class="instr-bar-value">6</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">swap</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:7%"></div></div><div class="instr-bar-value">21</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">discard</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">13</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">add</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:45%"></div></div><div class="instr-bar-value">121</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">sub</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">12</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">mul</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">2</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">div</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">modulo</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">store</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:21%"></div></div><div class="instr-bar-value">56</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">retrieve</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:69%"></div></div><div class="instr-bar-value">185</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">label</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:9%"></div></div><div class="instr-bar-value">24</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">call</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">9</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">9</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_zero</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:4%"></div></div><div class="instr-bar-value">11</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">jump_if_negative</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">return</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:3%"></div></div><div class="instr-bar-value">9</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">exit</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">1</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">output_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_char</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+<div class="instr-bar-container"><div class="instr-bar-label">input_number</div><div class="instr-bar-wrap"><div class="instr-bar" style="width:0%"></div></div><div class="instr-bar-value">0</div></div>
+</div>
+</div>
+</div></div>
+<div class="detail-section">
+<div class="detail-header">▶ examples/e1-02-union-find</div>
+<div class="detail-body" id="detail-5">
+<p class='missing'>No instruction count data</p>
+</div></div>
+<div class="detail-section">
+<div class="detail-header">▶ examples/e2-00-shortest-path</div>
+<div class="detail-body" id="detail-6">
+<p class='missing'>No instruction count data</p>
+</div></div>
+
+<footer>Generated by tools/profile-report.py</footer>
+<script>
+// Table sort
+function sortTable(table, colIndex) {
+  var rows = Array.from(table.querySelectorAll('tbody tr'));
+  var th = table.querySelectorAll('thead th')[colIndex];
+  var asc = !th.classList.contains('sorted-asc');
+  table.querySelectorAll('thead th').forEach(function(h) {
+    h.classList.remove('sorted-asc', 'sorted-desc');
+  });
+  th.classList.add(asc ? 'sorted-asc' : 'sorted-desc');
+  rows.sort(function(a, b) {
+    var av = a.cells[colIndex] ? a.cells[colIndex].getAttribute('data-v') || a.cells[colIndex].textContent : '';
+    var bv = b.cells[colIndex] ? b.cells[colIndex].getAttribute('data-v') || b.cells[colIndex].textContent : '';
+    var an = parseFloat(av), bn = parseFloat(bv);
+    if (!isNaN(an) && !isNaN(bn)) { return asc ? an - bn : bn - an; }
+    return asc ? av.localeCompare(bv) : bv.localeCompare(av);
+  });
+  var tbody = table.querySelector('tbody');
+  rows.forEach(function(r) { tbody.appendChild(r); });
+}
+document.querySelectorAll('table.sortable').forEach(function(table) {
+  table.querySelectorAll('thead th').forEach(function(th, i) {
+    th.addEventListener('click', function() { sortTable(table, i); });
+  });
+});
+
+// Detail section expand/collapse
+document.querySelectorAll('.detail-header').forEach(function(header) {
+  header.addEventListener('click', function() {
+    var body = header.nextElementSibling;
+    body.classList.toggle('open');
+  });
+});
+
+// Click on name column to expand detail section
+document.querySelectorAll('td.name-col[data-detail]').forEach(function(td) {
+  td.addEventListener('click', function() {
+    var id = td.getAttribute('data-detail');
+    var body = document.getElementById(id);
+    if (body) {
+      body.classList.add('open');
+      body.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
+  });
+});
+</script>
+</body>
+</html>

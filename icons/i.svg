@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <g id="n"><rect width="13" height="3"/><rect width="2.5" height="13"/><rect x="10.5" width="2.5" height="13"/></g>
+    <g id="o"><rect width="13" height="2.5"/><rect y="10.5" width="13" height="2.5"/><rect width="2.5" height="13"/><rect x="10.5" width="2.5" height="13"/></g>
+    <g id="s"><rect width="13" height="2.5"/><rect y="5.25" width="13" height="2.5"/><rect y="10.5" width="13" height="2.5"/><rect width="2.5" height="7.75"/><rect x="10.5" y="5.25" width="2.5" height="7.75"/></g>
+    <g id="p"><rect width="13" height="2.5"/><rect y="5.25" width="13" height="2.5"/><rect width="2.5" height="13"/><rect x="10.5" width="2.5" height="7.75"/></g>
+
+    <g id="text">
+      <use href="#n" x="2"  y="2"/><use href="#o" x="17" y="2"/>
+      <use href="#s" x="2"  y="17"/><use href="#p" x="17" y="17"/>
+    </g>
+  </defs>
+
+  <use href="#text" fill="#111" stroke="#111" stroke-width="3" stroke-linejoin="miter"/>
+  <use href="#text" fill="#fff"/>
+</svg>
