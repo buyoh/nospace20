@@ -30,6 +30,11 @@ You can try Nospace20 in the browser! https://buyoh.github.io/nospace20/
 
 Web Editor is implemented as a separate project, https://github.com/buyoh/nospace20-webui .
 
+## Version changes (WIP)
+
+You (and I) can view the detailed version changes at the following URL:
+https://buyoh.github.io/nospace20/reports
+
 ## CLI Usage
 
 `nospace20` compiles nospace to Whitespace, and `whitespace20` runs Whitespace on the built-in VM.
