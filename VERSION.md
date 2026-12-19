@@ -8,6 +8,9 @@ PATCH
 
 - Compiler: `>` and `<=` now evaluate the left operand before the right operand like the other binary operators (previously the right operand was evaluated first, so side effects of the operands such as `__puti(1) > __puti(2)` ran in reverse order). The optimized form (`--opt condition-opt`) is fixed as well
 - Docs: Fix docs/spec.md: `||` returns 1 (not the value of its left operand), arrays can be `final`, the string initializer example compiles, and the escape table lists `\"`
+- Compiler: Only a `__main` declared in the root scope is the entry point. A `__main` declared in a function or block is no longer used (previously it was picked when there was none in the root scope; now `__main function not found`), and a `__main` with arguments is a semantic error (`function '__main' cannot have arguments`; previously it failed at run time with a stack underflow)
+- Parser: `final:` without an initial value is a syntax error (`final variable '...' requires an initial value`)
+- Docs: Describe the value of a block that ends with a declaration in docs/spec.md
 
 ## 5.0.0
 

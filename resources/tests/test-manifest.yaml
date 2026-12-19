@@ -954,6 +954,11 @@ tests:
     path: unexpected_eof_001
     comment: "Unexpected EOF detection"
 
+  - name: test_syntax_error_final_no_init_001
+    type: syntax_error
+    path: final_no_init_001
+    comment: "final variable without an initial value"
+
   - name: test_syntax_error_only_closing_brace_001
     type: syntax_error
     path: only_closing_brace_001
@@ -1330,6 +1335,16 @@ tests:
     type: compile_error
     path: var_final_array_001
     comment: "Error: assignment to element of final array"
+
+  - name: test_compile_error_main_nested_001
+    type: compile_error
+    path: main_nested_001
+    comment: "Error: __main declared only inside a function is not the entry point"
+
+  - name: test_compile_error_main_args_001
+    type: compile_error
+    path: main_args_001
+    comment: "Error: __main with arguments"
 
   # ========================================
   # Runtime Errors

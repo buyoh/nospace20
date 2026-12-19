@@ -1,0 +1,4 @@
+# __main cannot have arguments #
+func: __main(a) {
+  __puti(a);
+}

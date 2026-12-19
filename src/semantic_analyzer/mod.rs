@@ -346,8 +346,30 @@ pub fn analyze(root: &Vec<LocatedStatement>) -> Result<Program, Vec<CodeParseErr
     let root_scope = scope.build();
     // グローバル領域 = ルートの変数 + 関数スコープ・ブロックスコープのすべての static 変数
     debug_assert!(global_slots.total() >= root_scope.variable_count);
+    // バグ: 以前は全スコープの関数から最初に見つかった `__main` をエントリポイントにしており、
+    // 関数内・ブロック内の `__main` も使われていた。
+    // 解決策: ルートスコープに宣言された `__main` だけを探す。引数付きは実行時に stack underflow になるためエラーにする
+    let main_function_index = match root_scope.identifier_map.get("__main") {
+        Some(Identifier::Function(FunctionIndex(index, arg_count))) => {
+            if *arg_count != 0 {
+                let location = root
+                    .iter()
+                    .find(|stat| {
+                        matches!(&stat.statement, Statement::FunctionDeclaration(name, ..) if name == "__main")
+                    })
+                    .map_or(0, |stat| stat.location.start);
+                return Err(vec![code_parse_error!(
+                    location,
+                    "semantic error: function '__main' cannot have arguments"
+                )]);
+            }
+            Some(*index)
+        }
+        _ => None,
+    };
     Ok(Program::new(
         root_scope,
+        main_function_index,
         global_functions,
         global_function_names,
         static_init_statements,

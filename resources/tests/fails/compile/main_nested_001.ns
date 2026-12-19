@@ -1,0 +1,6 @@
+# __main defined only in a function is not the entry point #
+func: f() {
+  func: __main() {
+    __puti(2);
+  }
+}
