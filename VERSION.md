@@ -4,7 +4,7 @@
 
 TODO: Update Cargo.toml.
 
-- Build: Replaced the unmaintained `serde_yaml` dependency with `yaml_serde` (used by the test generator and `ws_profiler` example)
+## 5.0.0
 
 MAJOR
 
@@ -36,6 +36,7 @@ PATCH
 - Semantic analyzer: Report a recursive struct definition only once per cycle (previously the same error was repeated, e.g. 8 times for `struct: P(a@Q); struct: Q(b@P);`)
 - Semantic analyzer: Allow a struct declared in a function or block body to use an outer struct as a field type (previously `missing struct definition`)
 - Semantic analyzer: Reject struct fields whose size is 0 (`field '...' in '...' has size 0` for a field of an empty struct type, `cannot be void` for an array of void such as `a@void[3]`). Previously the resolution stopped silently or the program compiled without an error
+- Build: Replaced the unmaintained `serde_yaml` dependency with `yaml_serde` (used by the test generator and `ws_profiler` example)
 
 ## 4.2.0
 

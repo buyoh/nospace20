@@ -4,7 +4,7 @@
 
 TODO: Update Cargo.toml.
 
-- Build: 保守終了した `serde_yaml` 依存を `yaml_serde` に置き換え (テスト生成と `ws_profiler` example で使用)
+## 5.0.0
 
 MAJOR
 
@@ -36,6 +36,7 @@ PATCH
 - Semantic analyzer: 再帰的な struct 定義は、循環ごとに 1 回だけ報告する (以前は同じエラーが繰り返された。例: `struct: P(a@Q); struct: Q(b@P);` で 8 回)
 - Semantic analyzer: 関数やブロックの本体で宣言した struct が、外側の struct をフィールドの型に使えるようにした (以前は `missing struct definition`)
 - Semantic analyzer: サイズが 0 の struct フィールドを拒否する (空の struct 型のフィールドは `field '...' in '...' has size 0`、`a@void[3]` のような void の配列は `cannot be void`)。以前は解決が黙って停止するか、エラーなしでコンパイルされていた
+- Build: 保守終了した `serde_yaml` 依存を `yaml_serde` に置き換え (テスト生成と `ws_profiler` example で使用)
 
 ## 4.2.0
 
