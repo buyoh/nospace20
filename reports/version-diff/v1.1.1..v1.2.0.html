@@ -117,7 +117,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">6 ms</span></h4>
 <div class="label">reasons: missing keyword &#39;n1&#39;; (the CLI shows only the first 3 errors)</div>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:7 column:9
@@ -128,7 +128,7 @@ line:7 column:9
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">8 ms</span></h4>
 <div class="label">compile diagnostics</div><pre class="out">error: semantic error: imported identifier &#39;n1&#39; conflicts with existing declaration
 line:7 column:3
   import: N1;
@@ -175,7 +175,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
 <div class="label">reasons: missing keyword &#39;M2$n1&#39;; (the CLI shows only the first 3 errors)</div>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:7 column:9
@@ -186,7 +186,7 @@ line:7 column:9
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">6 ms</span></h4>
 <div class="label">compile diagnostics</div><pre class="out">error: undefined variable: M2$n1
 line:11 column:10
   let: x(M2$n1);
@@ -237,7 +237,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
 <div class="label">reasons: status=compile_error</div>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:9 column:9
@@ -248,7 +248,7 @@ line:9 column:9
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">12 ms</span></h4>
 <div class="label">traced: {0: 1, 1: 1}</div>
 <div class="label">total steps: 178</div>
 <pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-alias.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-alias.v1.2.0.ws
@@ -300,7 +300,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
 <div class="label">reasons: status=compile_error</div>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:9 column:9
@@ -311,7 +311,7 @@ line:9 column:9
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
 <div class="label">traced: {0: 1, 1: 1}</div>
 <div class="label">total steps: 175</div>
 <pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-basic.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-basic.v1.2.0.ws
@@ -370,7 +370,7 @@ line:8 column:9
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">8 ms</span></h4>
 <div class="label">traced: {0: 1, 1: 1}</div>
 <div class="label">total steps: 80</div>
 <pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-constexpr.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-constexpr.v1.2.0.ws
@@ -421,7 +421,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
 <div class="label">reasons: status=compile_error</div>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:8 column:9
@@ -436,7 +436,7 @@ line:8 column:17
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
 <div class="label">traced: {0: 1, 1: 1}</div>
 <div class="label">total steps: 114</div>
 <pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-export.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-export.v1.2.0.ws
@@ -541,7 +541,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">5 ms</span></h4>
 <div class="label">reasons: status=compile_error</div>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:7 column:7
@@ -552,7 +552,7 @@ import: Utils;
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">9 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
 <div class="label">traced: {0: 1}</div>
 <div class="label">total steps: 114</div>
 <pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-global.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-global.v1.2.0.ws
@@ -602,7 +602,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">3 ms</span></h4>
+<h4>v1.1.1: <span class="fail">✗ fail</span> compile_error <span class="muted">4 ms</span></h4>
 <div class="label">reasons: status=compile_error</div>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:8 column:9
@@ -688,7 +688,7 @@ line:8 column:23
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">11 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> ok <span class="muted">10 ms</span></h4>
 <div class="label">traced: {0: 1, 1: 1}</div>
 <div class="label">total steps: 130</div>
 <pre class="cmd">$ &lt;work&gt;/bin/87eac5fa573eea42fc77ab6bd2a6d6c7d83a25c6/nospace20 --mode compile --no-std-ext --std-ext debug &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak-export.ns -o &lt;work&gt;/inputs/v1.1.1..v1.2.0/new/resources/tests/passes/namespace/import-weak-export.v1.2.0.ws
@@ -733,7 +733,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.1.1: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:7 column:9
   import: N1;
@@ -747,7 +747,7 @@ line:8 column:9
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
 <div class="label">compile diagnostics</div><pre class="out">error: semantic error: duplicate import of namespace &#39;N1&#39;
 line:8 column:3
   import: N1;
@@ -790,7 +790,7 @@ func: __main() {
 </div>
 <div class="cols">
 <div class="box">
-<h4>v1.1.1: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.1.1: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
 <div class="label">compile diagnostics</div><pre class="out">error: unexpected token &#39;:&#39;: expected &#39;;&#39;
 line:4 column:9
   import: M2;
@@ -800,7 +800,7 @@ line:4 column:9
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">5 ms</span></h4>
 <div class="label">compile diagnostics</div><pre class="out">error: semantic error: cannot import current namespace &#39;M2&#39;
 line:4 column:3
   import: M2;
@@ -852,7 +852,7 @@ line:3 column:9
 </div>
 
 <div class="box">
-<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">4 ms</span></h4>
+<h4>v1.2.0: <span class="pass">✓ pass</span> compile_error <span class="muted">3 ms</span></h4>
 <div class="label">compile diagnostics</div><pre class="out">error: semantic error: undefined namespace &#39;Undefined&#39;
 line:3 column:3
   import: Undefined;
