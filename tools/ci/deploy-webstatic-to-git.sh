@@ -85,6 +85,7 @@ do_build() {
   cd "$TMP_DIR"
   git clone --depth 1 --branch "$GIT_REPO_WEBUI_BRANCH" "$GIT_REPO_WEBUI_URL" webui
   cd webui
+  npm ci --ignore-scripts
 
   local webui_version
   webui_version=$(git log -1 --format="%cd" --date=format:"%Y.%m.%d")
