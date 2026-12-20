@@ -15,8 +15,8 @@
 //! | `expr1 != expr2` | `If(Zero, expr1 - expr2, ...)` (then/else 入れ替え) |
 //! | `expr1 < expr2` | `If(Negative, expr1 - expr2, ...)` |
 //! | `expr1 >= expr2` | `If(Negative, expr1 - expr2, ...)` (then/else 入れ替え) |
-//! | `expr1 > expr2` | `If(Negative, expr2 - expr1, ...)` |
-//! | `expr1 <= expr2` | `If(Negative, expr2 - expr1, ...)` (then/else 入れ替え) |
+//! | `expr1 > expr2` | `If(Negative, expr2 - expr1, ...)` (※) |
+//! | `expr1 <= expr2` | `If(Negative, expr2 - expr1, ...)` (then/else 入れ替え) (※) |
 //! | `!expr` | then/else を入れ替え、`expr` に上のパターンを適用 |
 //! | `!!expr` | `expr` に上のパターンを適用 |
 //!
@@ -25,10 +25,15 @@
 //! `!(a != b)` → `While(Zero, a - b)`、それ以外の比較は `While(Zero, 比較式)`）。
 //! `For` は条件ブロックの最後の式に `While` と同じ変換を適用する。
 //!
+//! (※) 観測される評価順は常に `expr1` → `expr2`。評価順を入れ替えても観測されない場合
+//! （`LocatedExecExpression::can_swap_evaluation_order`）に限り `expr2 - expr1`（`expr2` から評価）とし、
+//! それ以外は `0 - (expr1 - expr2)` とする。WS コンパイラは `Swap` 命令で同じことをするが、
+//! `ExecExpression` には `Swap` を表す式が無いため、ここでは符号の反転で表す。
+//!
 //! ## 注意事項
 //!
 //! - `LogicalAnd` / `LogicalOr` との組み合わせは対象外
-//! - 最適化なしの結果を変化させない（セマンティクス保持）
+//! - 最適化なしの結果を変化させない（セマンティクス保持。副作用の順序を含む）
 
 use crate::base::SourceLocation;
 use crate::semantic_analyzer::{
@@ -268,14 +273,16 @@ fn optimize_if_nonzero(
         }
 
         // expr1 > expr2 → expr2 - expr1 < 0 → If(Negative, expr2 - expr1, then, else)
+        // （評価順を保つため、必要なら expr2 - expr1 を 0 - (expr1 - expr2) で作る）
         ExecExpression::Operation2(Operator2::Greater, lhs, rhs) => {
-            let sub = wrap_expr(make_reverse_sub(lhs, rhs, loc.clone()), loc);
+            let sub = wrap_expr(make_reverse_sub(lhs, rhs, loc), loc);
             ExecExpression::If(ConditionMode::Negative, sub, then_block, else_block)
         }
 
         // expr1 <= expr2 → expr2 - expr1 >= 0 → If(Negative, expr2 - expr1, else, then)
+        // （評価順を保つため、必要なら expr2 - expr1 を 0 - (expr1 - expr2) で作る）
         ExecExpression::Operation2(Operator2::LessEqual, lhs, rhs) => {
-            let sub = wrap_expr(make_reverse_sub(lhs, rhs, loc.clone()), loc);
+            let sub = wrap_expr(make_reverse_sub(lhs, rhs, loc), loc);
             ExecExpression::If(ConditionMode::Negative, sub, else_block, then_block)
         }
 
@@ -419,8 +426,10 @@ fn make_sub(lhs: Box<LocatedExecExpression>, rhs: Box<LocatedExecExpression>) ->
 
 /// `rhs - lhs` を、評価順（lhs → rhs）を保って生成する
 ///
-/// 副作用の順序が観測されうる場合は `0 - (lhs - rhs)` とする
-/// （以前は `rhs - lhs` として右辺を先に評価していた）。
+/// バグ: 以前は `rhs - lhs` をそのまま作っていたため右辺が先に評価され、`>` と `<=` だけ
+/// オペランドの副作用が逆順に起きていた。
+/// 解決策: 評価順を入れ替えても観測されない場合だけ `rhs - lhs` とし、それ以外は `0 - (lhs - rhs)` とする
+/// （i64 の wrapping 演算でも `rhs - lhs` とビット単位で一致する）。
 fn make_reverse_sub(
     lhs: Box<LocatedExecExpression>,
     rhs: Box<LocatedExecExpression>,
@@ -429,7 +438,7 @@ fn make_reverse_sub(
     if lhs.can_swap_evaluation_order(&rhs) {
         return make_sub(rhs, lhs);
     }
-    let inner = wrap_expr(make_sub(lhs, rhs), loc.clone());
+    let inner = wrap_expr(make_sub(lhs, rhs), loc);
     make_sub(wrap_expr(ExecExpression::Factor(0), loc), inner)
 }
 
