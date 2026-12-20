@@ -4,13 +4,17 @@
 
 TODO: Update Cargo.toml.
 
+MAJOR
+
+- Language: ルートスコープに宣言された `__main` だけがエントリポイントになる。関数内・ブロック内の `__main` は使われなくなった (以前はルートに無いときにそれが選ばれた)。そのようなプログラムは `__main function not found` になる
+- Language: `final:` は初期値が必須になった。`final: x;` や `final: a[3];` は構文エラーになる (`final variable '...' requires an initial value`)
+
 PATCH
 
 - Compiler: `>` と `<=` が、他の二項演算子と同様に左オペランドから評価されるようになった (以前は右オペランドが先に評価され、`__puti(1) > __puti(2)` のようにオペランドの副作用の順序が逆になっていた)。最適化 (`--opt condition-opt`) 後のコードも同様に修正した
-- Docs: docs/spec.md を修正: `||` は左辺の値ではなく 1 を返す、配列も `final` にできる、文字列初期化子の例がコンパイルできるようにした、エスケープ表に `\"` を追加
-- Compiler: ルートスコープに宣言された `__main` だけがエントリポイントになる。関数内・ブロック内の `__main` は使われなくなり (以前はルートに無いときにそれが選ばれた。今は `__main function not found`)、引数付きの `__main` は意味解析エラーになる (`function '__main' cannot have arguments`。以前は実行時に stack underflow になった)
-- Parser: 初期値なしの `final:` は構文エラーになる (`final variable '...' requires an initial value`)
-- Docs: 宣言で終わるブロックの値を docs/spec.md に記載
+- Compiler: 引数付きの `__main` は意味解析エラーになる (`function '__main' cannot have arguments`。以前は実行時に stack underflow になった)。エラー位置は宣言を指す。テンプレートのインスタンス (`alias: __main(...)`) で作られた `__main` も同様
+- Spec: docs/spec.md を修正: `||` は左辺の値ではなく 1 を返す、配列も `final` にできる、文字列初期化子の例がコンパイルできるようにした、エスケープ表に `\"` を追加
+- Spec: 宣言で終わるブロックの値 (初期値なしの `let:` は 0、`static:` の宣言は無視される)、二項演算子の左から右への評価順、エントリポイント `__main` の規則、`final:` に初期値が必須であることを docs/spec.md に記載
 
 ## 5.0.0
 
