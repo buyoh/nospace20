@@ -1,4 +1,5 @@
 {
   "type": "parse_error",
-  "phase": "parse"
+  "phase": "parse",
+  "contains": ["struct name must start with an uppercase letter"]
 }

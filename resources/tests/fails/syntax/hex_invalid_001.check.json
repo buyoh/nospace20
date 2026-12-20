@@ -1,4 +1,5 @@
 {
   "type": "parse_error",
-  "phase": "tokenize"
+  "phase": "tokenize",
+  "contains": ["invalid hexadecimal literal"]
 }
