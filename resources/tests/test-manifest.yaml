@@ -1340,6 +1340,11 @@ tests:
     path: main_nested_001
     comment: "Error: __main declared only inside a function is not the entry point"
 
+  - name: test_compile_error_main_in_namespace_001
+    type: compile_error
+    path: main_in_namespace_001
+    comment: "Error: __main declared only in a namespace is not the entry point"
+
   - name: test_compile_error_main_args_001
     type: compile_error
     path: main_args_001

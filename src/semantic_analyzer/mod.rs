@@ -14,6 +14,7 @@
 //! - `alias`      : エイリアス収集・解決
 //! - `analysis_tables` : 全スコープで共有する表（関数表・グローバル領域の割り当て・static の初期化文）
 //! - `constexpr`  : コンパイル時定数
+//! - `entry_point` : エントリポイント（ルートの `__main`）の検索と検証
 //! - `name_conflict` : 同じスコープの名前の重複の検査（constexpr・alias と他の宣言）
 //! - `template`   : テンプレート展開
 //! - `return_analysis` : return 文制御フロー解析
@@ -22,6 +23,7 @@
 mod alias;
 mod analysis_tables;
 mod constexpr;
+mod entry_point;
 mod exec_context;
 mod expression;
 mod function_table;
@@ -346,27 +348,7 @@ pub fn analyze(root: &Vec<LocatedStatement>) -> Result<Program, Vec<CodeParseErr
     let root_scope = scope.build();
     // グローバル領域 = ルートの変数 + 関数スコープ・ブロックスコープのすべての static 変数
     debug_assert!(global_slots.total() >= root_scope.variable_count);
-    // バグ: 以前は全スコープの関数から最初に見つかった `__main` をエントリポイントにしており、
-    // 関数内・ブロック内の `__main` も使われていた。
-    // 解決策: ルートスコープに宣言された `__main` だけを探す。引数付きは実行時に stack underflow になるためエラーにする
-    let main_function_index = match root_scope.identifier_map.get("__main") {
-        Some(Identifier::Function(FunctionIndex(index, arg_count))) => {
-            if *arg_count != 0 {
-                let location = root
-                    .iter()
-                    .find(|stat| {
-                        matches!(&stat.statement, Statement::FunctionDeclaration(name, ..) if name == "__main")
-                    })
-                    .map_or(0, |stat| stat.location.start);
-                return Err(vec![code_parse_error!(
-                    location,
-                    "semantic error: function '__main' cannot have arguments"
-                )]);
-            }
-            Some(*index)
-        }
-        _ => None,
-    };
+    let main_function_index = entry_point::find_entry_point(&root_scope, root)?;
     Ok(Program::new(
         root_scope,
         main_function_index,
