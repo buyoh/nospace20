@@ -1630,6 +1630,103 @@ func: __main() {
     );
 }
 
+/// condition_opt: 副作用のある `f() > g()`・`f() <= g()` は左から評価する `0 - (f() - g())` になる
+#[test]
+fn test_condition_opt_greater_side_effect_order() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+let: c(0);
+func: f() {
+    c = c * 10 + 1;
+    return: 1;
+}
+func: g() {
+    c = c * 10 + 2;
+    return: 2;
+}
+func: __main() {
+    if: f() > g() { __trace(1); } else: { __trace(2); };
+    if: f() <= g() { __trace(3); } else: { __trace(4); };
+    __puti(c);
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&2), Some(&1), "1 > 2 is false");
+    assert_eq!(orig.traced.get(&3), Some(&1), "1 <= 2 is true");
+    assert_eq!(orig.stdout, "1212", "f then g for each comparison");
+
+    let sites = ConditionSites::collect(&program);
+    for (i, if_expr) in sites.ifs.iter().enumerate() {
+        let (mode, cond, _, _) = if_shape(if_expr);
+        assert_eq!(mode, ConditionMode::Negative, "if #{}", i);
+        let ExecExpression::Operation2(Operator2::Minus, zero, inner) = cond else {
+            panic!("if #{}: condition should be 0 - (f() - g())", i);
+        };
+        assert!(
+            matches!(zero.expression, ExecExpression::Factor(0)),
+            "if #{}",
+            i
+        );
+        let ExecExpression::Operation2(Operator2::Minus, l, r) = &inner.expression else {
+            panic!("if #{}: inner should be f() - g()", i);
+        };
+        assert!(
+            matches!(
+                (&l.expression, &r.expression),
+                (
+                    ExecExpression::UserFunction(..),
+                    ExecExpression::UserFunction(..)
+                )
+            ),
+            "if #{}: f() must stay on the left",
+            i
+        );
+    }
+}
+
+/// condition_opt: 評価順を入れ替えられる `a > b`・`a <= 1` は `b - a`・`1 - a` のままになる
+#[test]
+fn test_condition_opt_greater_swappable_operands() {
+    let (program, orig, opt) = run_with_condition_opt(
+        r#"
+func: __main() {
+    let: a(1);
+    let: b(2);
+    if: a > b { __trace(1); } else: { __trace(2); };
+    if: a <= 1 { __trace(3); } else: { __trace(4); };
+    return: 0;
+}
+"#,
+    );
+    assert_eq!(orig, opt, "Semantics should not change");
+    assert_eq!(orig.traced.get(&2), Some(&1), "1 > 2 is false");
+    assert_eq!(orig.traced.get(&3), Some(&1), "1 <= 1 is true");
+
+    let sites = ConditionSites::collect(&program);
+    let (_, cond, _, _) = if_shape(sites.ifs[0]);
+    assert!(
+        matches!(
+            cond,
+            ExecExpression::Operation2(Operator2::Minus, l, r)
+                if matches!(l.expression, ExecExpression::Variable(..))
+                    && matches!(r.expression, ExecExpression::Variable(..))
+        ),
+        "a > b should be b - a"
+    );
+    let (_, cond, _, _) = if_shape(sites.ifs[1]);
+    assert!(
+        matches!(
+            cond,
+            ExecExpression::Operation2(Operator2::Minus, l, r)
+                if matches!(l.expression, ExecExpression::Factor(1))
+                    && matches!(r.expression, ExecExpression::Variable(..))
+        ),
+        "a <= 1 should be 1 - a"
+    );
+}
+
 // --- geti_opt パステスト ---
 
 /// geti_opt: `p = __geti()` のセマンティクスが最適化前後で同じであること（グローバル変数）

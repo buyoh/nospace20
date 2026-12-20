@@ -254,8 +254,7 @@ tests:
   - name: test_operators_cmp_eval_order_001
     type: success_io
     path: operators/cmp_eval_order_001
-    comment: "Comparison operators (including > and <=) evaluate the left operand first. The self-hosted wsc still evaluates them right first, so the wsc targets are excluded"
-    exclude_targets: [whitespace-self, whitespace-self-strict, whitespace-self-randomize, whitespace-self-opt-all]
+    comment: "Comparison operators (including > and <=) evaluate the left operand first"
 
   # ========================================
   # Builtins
