@@ -958,6 +958,16 @@ tests:
     path: final_no_init_001
     comment: "final variable without an initial value"
 
+  - name: test_syntax_error_final_no_init_002
+    type: syntax_error
+    path: final_no_init_002
+    comment: "final array without an initial value"
+
+  - name: test_syntax_error_final_no_init_003
+    type: syntax_error
+    path: final_no_init_003
+    comment: "final with a declarator without an initial value after one with it"
+
   - name: test_syntax_error_only_closing_brace_001
     type: syntax_error
     path: only_closing_brace_001

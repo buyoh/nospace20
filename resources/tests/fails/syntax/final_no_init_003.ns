@@ -1,0 +1,4 @@
+# every declarator of final requires an initial value #
+func: __main() {
+  final: a(1), b;
+}

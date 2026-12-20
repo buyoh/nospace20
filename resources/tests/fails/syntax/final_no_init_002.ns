@@ -1,0 +1,4 @@
+# a final array also requires an initial value #
+func: __main() {
+  final: a[3];
+}
