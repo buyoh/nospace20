@@ -4,6 +4,18 @@
 
 TODO: Update Cargo.toml.
 
+MAJOR
+
+- Language: Only a `__main` declared in the root scope is the entry point. A `__main` declared in a function or block is no longer used (previously it was picked when there was none in the root scope); such programs now fail with `__main function not found`
+- Language: `final:` requires an initial value. `final: x;` and `final: a[3];` are now syntax errors (`final variable '...' requires an initial value`)
+
+PATCH
+
+- Compiler: `>` and `<=` now evaluate the left operand before the right operand like the other binary operators (previously the right operand was evaluated first, so side effects of the operands such as `__puti(1) > __puti(2)` ran in reverse order). The optimized form (`--opt condition-opt`) is fixed as well
+- Compiler: A `__main` with arguments is a semantic error (`function '__main' cannot have arguments`; previously it failed at run time with a stack underflow). The error points to the declaration, including a `__main` created by a template instantiation (`alias: __main(...)`)
+- Spec: Fix docs/spec.md: `||` returns 1 (not the value of its left operand), arrays can be `final`, the string initializer example compiles, and the escape table lists `\"`
+- Spec: Describe the value of a block that ends with a declaration (an uninitialized `let:` gives 0, a `static:` declaration is skipped), the left-to-right evaluation order of binary operators, the rules for the entry point `__main`, and that `final:` requires an initial value
+
 ## 5.0.0
 
 MAJOR

@@ -30,20 +30,33 @@ pub fn test_syntax_error_base(test_name: &str) {
         TestConfig::ParseError {
             phase,
             error_count: _,
-            contains: _,
-        } => match phase.as_str() {
-            "tokenize" => {
-                let result = parse_to_tokens(&ns_cnt);
-                assert!(result.is_err(), "Expected tokenize error but succeeded");
+            contains,
+        } => {
+            let errors = match phase.as_str() {
+                "tokenize" => {
+                    parse_to_tokens(&ns_cnt).expect_err("Expected tokenize error but succeeded")
+                }
+                "tree" | "parse" => {
+                    // "parse" は "tree" 相当のフェーズ（旧名称）として扱う
+                    let t = parse_to_tokens(&ns_cnt).ok().unwrap();
+                    parse_to_tree(&t).expect_err("Expected tree parse error but succeeded")
+                }
+                _ => panic!("Unknown phase: {}", phase),
+            };
+            let combined_errors = errors
+                .iter()
+                .map(|e| e.message.to_string())
+                .collect::<Vec<_>>()
+                .join("\n");
+            for keyword in contains.unwrap_or_default() {
+                assert!(
+                    combined_errors.contains(&keyword),
+                    "Parse error message does not contain '{}': {}",
+                    keyword,
+                    combined_errors
+                );
             }
-            "tree" | "parse" => {
-                // "parse" は "tree" 相当のフェーズ（旧名称）として扱う
-                let t = parse_to_tokens(&ns_cnt).ok().unwrap();
-                let result = parse_to_tree(&t);
-                assert!(result.is_err(), "Expected tree parse error but succeeded");
-            }
-            _ => panic!("Unknown phase: {}", phase),
-        },
+        }
         _ => panic!("Expected parse_error test config"),
     }
 }

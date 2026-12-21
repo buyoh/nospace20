@@ -1,4 +1,4 @@
-// Invalid token test
+# Invalid token test #
 func: __main() {
   ~ invalid token
 }

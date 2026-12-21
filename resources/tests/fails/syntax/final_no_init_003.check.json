@@ -1,0 +1,5 @@
+{
+  "type": "parse_error",
+  "phase": "tree",
+  "contains": ["final variable 'b' requires an initial value"]
+}

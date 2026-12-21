@@ -511,6 +511,23 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
                     return results;
                 }
 
+                // バグ: 初期値なしの `final:` を受け付けていた（値が永久に不定になる）。
+                // 解決策: final は宣言時の初期化を必須とし、無ければ構文エラーにする
+                if is_final {
+                    let err_idx = self.cur.add_parse_error(
+                        &TokenInfo {
+                            code_pointer: start_pos,
+                        },
+                        format!("final variable '{}' requires an initial value", id),
+                    );
+                    results.push(LocatedStatement {
+                        statement: Statement::Invalid(err_idx),
+                        location: SourceLocation::from_single(start_pos),
+                    });
+                    self.cur.skip_to_semicolon();
+                    return results;
+                }
+
                 let end_pos = self.cur.current_pos();
                 let loc = SourceLocation::new(start_pos, end_pos);
 

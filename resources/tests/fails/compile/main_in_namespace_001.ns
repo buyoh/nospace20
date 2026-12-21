@@ -1,0 +1,6 @@
+# __main declared only in a namespace is not the entry point #
+namespace: N {
+  func: __main() {
+    __puti(2);
+  }
+}

@@ -14,6 +14,7 @@
 //! - `alias`      : エイリアス収集・解決
 //! - `analysis_tables` : 全スコープで共有する表（関数表・グローバル領域の割り当て・static の初期化文）
 //! - `constexpr`  : コンパイル時定数
+//! - `entry_point` : エントリポイント（ルートの `__main`）の検索と検証
 //! - `name_conflict` : 同じスコープの名前の重複の検査（constexpr・alias と他の宣言）
 //! - `template`   : テンプレート展開
 //! - `return_analysis` : return 文制御フロー解析
@@ -22,6 +23,7 @@
 mod alias;
 mod analysis_tables;
 mod constexpr;
+mod entry_point;
 mod exec_context;
 mod expression;
 mod function_table;
@@ -346,8 +348,10 @@ pub fn analyze(root: &Vec<LocatedStatement>) -> Result<Program, Vec<CodeParseErr
     let root_scope = scope.build();
     // グローバル領域 = ルートの変数 + 関数スコープ・ブロックスコープのすべての static 変数
     debug_assert!(global_slots.total() >= root_scope.variable_count);
+    let main_function_index = entry_point::find_entry_point(&root_scope, root)?;
     Ok(Program::new(
         root_scope,
+        main_function_index,
         global_functions,
         global_function_names,
         static_init_statements,

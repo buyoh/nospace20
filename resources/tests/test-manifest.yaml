@@ -251,6 +251,11 @@ tests:
     path: operators/ref_double_001
     comment: "Double pointer (pointer to pointer)"
 
+  - name: test_operators_cmp_eval_order_001
+    type: success_io
+    path: operators/cmp_eval_order_001
+    comment: "Comparison operators (including > and <=) evaluate the left operand first"
+
   # ========================================
   # Builtins
   # ========================================
@@ -948,6 +953,21 @@ tests:
     path: unexpected_eof_001
     comment: "Unexpected EOF detection"
 
+  - name: test_syntax_error_final_no_init_001
+    type: syntax_error
+    path: final_no_init_001
+    comment: "final variable without an initial value"
+
+  - name: test_syntax_error_final_no_init_002
+    type: syntax_error
+    path: final_no_init_002
+    comment: "final array without an initial value"
+
+  - name: test_syntax_error_final_no_init_003
+    type: syntax_error
+    path: final_no_init_003
+    comment: "final with a declarator without an initial value after one with it"
+
   - name: test_syntax_error_only_closing_brace_001
     type: syntax_error
     path: only_closing_brace_001
@@ -1324,6 +1344,21 @@ tests:
     type: compile_error
     path: var_final_array_001
     comment: "Error: assignment to element of final array"
+
+  - name: test_compile_error_main_nested_001
+    type: compile_error
+    path: main_nested_001
+    comment: "Error: __main declared only inside a function is not the entry point"
+
+  - name: test_compile_error_main_in_namespace_001
+    type: compile_error
+    path: main_in_namespace_001
+    comment: "Error: __main declared only in a namespace is not the entry point"
+
+  - name: test_compile_error_main_args_001
+    type: compile_error
+    path: main_args_001
+    comment: "Error: __main with arguments"
 
   # ========================================
   # Runtime Errors

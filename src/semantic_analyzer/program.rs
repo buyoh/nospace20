@@ -41,16 +41,16 @@ pub struct Program {
 }
 
 impl Program {
-    /// 関数名（グローバルインデックス順）から `SymbolTable` と `__main` のインデックスを求めて組み立てる
+    /// 関数名（グローバルインデックス順）から `SymbolTable` を求めて組み立てる（`main_function_index` はルートの `__main`）
     pub(super) fn new(
         root_scope: Scope,
+        main_function_index: Option<usize>,
         functions: Vec<Function>,
         function_names: Vec<String>,
         static_init_statements: Vec<LocatedExecStatement>,
         root_statements: Vec<LocatedExecStatement>,
         global_slot_count: usize,
     ) -> Self {
-        let main_function_index = function_names.iter().position(|name| name == "__main");
         let function_name_to_index: BTreeMap<String, usize> = function_names
             .iter()
             .enumerate()

@@ -1,0 +1,4 @@
+# final requires an initial value #
+func: __main() {
+  final: x;
+}

@@ -267,10 +267,15 @@ fn generate_unary_op(
     Ok(prog)
 }
 
-/// 比較演算で使用するオペランドの選択
-enum ComparisonOperand {
-    Left,
-    Right,
+/// 比較演算で Sub により作る差の向き
+///
+/// 観測される評価順は向きによらず常に left → right。入れ替えても観測されない場合に限り、
+/// right から評価することがある（`generate_comparison` を参照）。
+enum ComparisonDifference {
+    /// `left - right`
+    LeftMinusRight,
+    /// `right - left`
+    RightMinusLeft,
 }
 
 /// 比較演算で使用する条件ジャンプの種別
@@ -282,11 +287,11 @@ enum ComparisonJumpKind {
 
 /// 比較演算子ごとのコード生成仕様
 ///
-/// 演算子の差異（オペランド順序・ジャンプ条件・真偽方向）をデータとして表現することで、
+/// 演算子の差異（差の向き・ジャンプ条件・真偽方向）をデータとして表現することで、
 /// 6種の比較演算子を `generate_comparison` 一関数に統一する。
 struct ComparisonSpec {
-    /// Sub 前に最初に評価するオペランド（Left = left-right、Right = right-left）
-    first_operand: ComparisonOperand,
+    /// Sub で作る差の向き（評価順ではない）
+    difference: ComparisonDifference,
     /// 使用する条件ジャンプ（JumpIfZero または JumpIfNegative）
     jump_kind: ComparisonJumpKind,
     /// 条件ジャンプが成立した場合の値が true かどうか
@@ -298,37 +303,37 @@ fn comparison_spec(op: &Operator2) -> ComparisonSpec {
     match op {
         // x == y → (x - y) == 0
         Operator2::Equal => ComparisonSpec {
-            first_operand: ComparisonOperand::Left,
+            difference: ComparisonDifference::LeftMinusRight,
             jump_kind: ComparisonJumpKind::Zero,
             jump_is_true: true,
         },
         // x != y → (x - y) != 0
         Operator2::NotEqual => ComparisonSpec {
-            first_operand: ComparisonOperand::Left,
+            difference: ComparisonDifference::LeftMinusRight,
             jump_kind: ComparisonJumpKind::Zero,
             jump_is_true: false,
         },
         // x < y → (x - y) < 0
         Operator2::Less => ComparisonSpec {
-            first_operand: ComparisonOperand::Left,
+            difference: ComparisonDifference::LeftMinusRight,
             jump_kind: ComparisonJumpKind::Negative,
             jump_is_true: true,
         },
         // left <= right ⇔ !(right - left < 0)
         Operator2::LessEqual => ComparisonSpec {
-            first_operand: ComparisonOperand::Right,
+            difference: ComparisonDifference::RightMinusLeft,
             jump_kind: ComparisonJumpKind::Negative,
             jump_is_true: false,
         },
         // left > right ⇔ right - left < 0
         Operator2::Greater => ComparisonSpec {
-            first_operand: ComparisonOperand::Right,
+            difference: ComparisonDifference::RightMinusLeft,
             jump_kind: ComparisonJumpKind::Negative,
             jump_is_true: true,
         },
         // left >= right ⇔ !(left - right < 0)
         Operator2::GreaterEqual => ComparisonSpec {
-            first_operand: ComparisonOperand::Left,
+            difference: ComparisonDifference::LeftMinusRight,
             jump_kind: ComparisonJumpKind::Negative,
             jump_is_true: false,
         },
@@ -348,12 +353,22 @@ fn generate_comparison(
 ) -> Result<WsProgram, CompileError> {
     let mut prog = WsProgram::new();
 
-    // オペランドの順序に従って評価
-    let (first, second) = match spec.first_operand {
-        ComparisonOperand::Left => (left, right),
-        ComparisonOperand::Right => (right, left),
-    };
-    prog.append(generate_operands(ctx, first, second)?);
+    match spec.difference {
+        ComparisonDifference::LeftMinusRight => {
+            prog.append(generate_operands(ctx, left, right)?);
+        }
+        // バグ: 以前は `right - left` を作るために右辺を先に評価しており、`>` と `<=` だけ
+        // オペランドの副作用（`__puti(1) > __puti(2)` など）が逆順に起きていた。
+        // 解決策: 評価順を入れ替えても観測されない場合だけ右辺から評価し、
+        // それ以外は左辺 → 右辺の順に評価してから Swap で `right - left` を作る。
+        ComparisonDifference::RightMinusLeft if left.can_swap_evaluation_order(right) => {
+            prog.append(generate_operands(ctx, right, left)?);
+        }
+        ComparisonDifference::RightMinusLeft => {
+            prog.append(generate_operands(ctx, left, right)?);
+            prog.push(Instruction::Swap);
+        }
+    }
     prog.push(Instruction::Sub);
     prog.append(generate_bool_from_jump(
         ctx,

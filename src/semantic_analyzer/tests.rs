@@ -1759,3 +1759,42 @@ fn test_builtin_call_is_not_hidden_by_inaccessible_variable() {
         "__puti ;",
     );
 }
+
+/// 引数付きの `__main` は、宣言した文の位置でエラーになる（`func:` の宣言）
+#[test]
+fn test_main_with_arguments_error_at_function_declaration() {
+    assert_single_error_at(
+        "func: f() {}\nfunc: __main(a) { __puti(a); }",
+        "function '__main' cannot have arguments",
+        "func: __main",
+    );
+}
+
+/// 引数付きの `__main` がテンプレートのインスタンスで作られたときも、`alias:` の文の位置でエラーになる
+#[test]
+fn test_main_with_arguments_error_at_template_instantiation() {
+    assert_single_error_at(
+        "func: m(x), alias: constexpr: n { __puti(x + n); }\nalias: __main(m, 7);",
+        "function '__main' cannot have arguments",
+        "alias: __main",
+    );
+}
+
+/// ルートの `__main` だけがエントリポイントになる（関数内・名前空間内の `__main` は使わない）
+#[test]
+fn test_entry_point_is_root_main_only() {
+    let program =
+        analyze_source("func: f() { func: __main() {} }\nnamespace: N { func: __main() {} }")
+            .expect("a program without a root __main is still analyzed");
+    assert_eq!(program.main_function_index, None);
+
+    let program = analyze_source("namespace: N { func: __main() {} }\nfunc: __main() {}")
+        .expect("analyze failed");
+    let root_main = program
+        .symbol_table
+        .function_name_to_index
+        .get("__main")
+        .copied();
+    assert!(root_main.is_some());
+    assert_eq!(program.main_function_index, root_main);
+}
