@@ -7,6 +7,9 @@ TODO: Update Cargo.toml.
 MAJOR
 
 - Language: Only a `__main` declared in the root scope is the entry point. A `__main` declared in a function or block is no longer used (previously it was picked when there was none in the root scope); such programs now fail with `__main function not found`
+
+MINOR
+
 - Language: `final:` requires an initial value. `final: x;` and `final: a[3];` are now syntax errors (`final variable '...' requires an initial value`)
 
 PATCH

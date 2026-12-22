@@ -7,6 +7,9 @@ TODO: Update Cargo.toml.
 MAJOR
 
 - Language: ルートスコープに宣言された `__main` だけがエントリポイントになる。関数内・ブロック内の `__main` は使われなくなった (以前はルートに無いときにそれが選ばれた)。そのようなプログラムは `__main function not found` になる
+
+MINOR
+
 - Language: `final:` は初期値が必須になった。`final: x;` や `final: a[3];` は構文エラーになる (`final variable '...' requires an initial value`)
 
 PATCH
