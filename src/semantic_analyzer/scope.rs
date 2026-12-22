@@ -154,6 +154,7 @@ impl Function {
             block: Block {
                 scope: dummy_scope,
                 statements: Vec::new(),
+                ends_with_declaration: false,
             },
             return_type: ValueType::Void,
             is_unused: true,

@@ -184,11 +184,9 @@ pub fn eval_constexpr_expr(
             }
         },
 
-        Expression::If(cond, then_body, else_body) => {
-            eval_constexpr_if(cond, then_body, else_body, env)
-        }
-
-        Expression::Block(stmts) => eval_constexpr_block(stmts, env),
+        // 値が要る位置のブロック・if は、値が無い（宣言で終わる）とエラー
+        Expression::If(..) | Expression::Block(_) => eval_constexpr_expr_optional(expr, env)?
+            .ok_or_else(|| vec![code_parse_error!(loc, NO_VALUE_MESSAGE)]),
 
         _ => Err(vec![code_parse_error!(
             loc,
@@ -197,14 +195,45 @@ pub fn eval_constexpr_expr(
     }
 }
 
+/// ブロックの値が要る位置で、ブロックが値を持たない（空・宣言で終わる）ときのエラーメッセージ
+const NO_VALUE_MESSAGE: &str = "constexpr block has no value";
+
+/// 値が無くてもよい位置（文の位置）の式を評価する。ブロック・if が値を持たなければ `Ok(None)`
+///
+/// バグ防止: 宣言で終わるブロックは値を持たない（void）。文の位置に書いたブロック・if まで値を要求すると、
+/// 実行時の式（文の位置の void のブロックは問題ない）より厳しくなる。値を要求するのは値が要る位置だけにする。
+fn eval_constexpr_expr_optional(
+    expr: &LocatedExpression,
+    env: &mut ConstexprEnv,
+) -> Result<Option<i64>, Vec<CodeParseError>> {
+    match &expr.expression {
+        Expression::If(cond, then_body, else_body) => {
+            eval_constexpr_if(cond, then_body, else_body, env)
+        }
+        Expression::Block(stmts) => eval_constexpr_block_optional(stmts, env),
+        _ => eval_constexpr_expr(expr, env).map(Some),
+    }
+}
+
 /// constexpr ブロックを評価する
 ///
-/// ブロック内の文を順に実行し、最後の式の値を返す。
+/// ブロック内の文を順に実行し、最後の式の値を返す。最後の文が宣言のブロック・空のブロックは値を持たず、
+/// `constexpr block has no value` になる。
 /// 新しいスコープを開き、ブロック終了時に閉じる。
 pub fn eval_constexpr_block(
     statements: &[LocatedStatement],
     env: &mut ConstexprEnv,
 ) -> Result<i64, Vec<CodeParseError>> {
+    // 最上位のブロックの位置は文の列からは分からないので、位置は呼び出し側が付ける
+    eval_constexpr_block_optional(statements, env)?
+        .ok_or_else(|| vec![code_parse_error!(NO_VALUE_MESSAGE)])
+}
+
+/// constexpr ブロックを評価する。値を持たなければ `Ok(None)`
+fn eval_constexpr_block_optional(
+    statements: &[LocatedStatement],
+    env: &mut ConstexprEnv,
+) -> Result<Option<i64>, Vec<CodeParseError>> {
     env.push_scope();
     let result = eval_constexpr_block_inner(statements, env);
     env.pop_scope();
@@ -214,7 +243,7 @@ pub fn eval_constexpr_block(
 fn eval_constexpr_block_inner(
     statements: &[LocatedStatement],
     env: &mut ConstexprEnv,
-) -> Result<i64, Vec<CodeParseError>> {
+) -> Result<Option<i64>, Vec<CodeParseError>> {
     let mut last_value: Option<i64> = None;
 
     for stmt in statements {
@@ -254,7 +283,9 @@ fn eval_constexpr_block_inner(
                 };
                 let value = eval_constexpr_expr(rhs, env)?;
                 env.declare_variable(name.clone(), value);
-                last_value = Some(value);
+                // 宣言で終わるブロックは値を持たない（実行時のブロック式と同じく void）。
+                // 以前は宣言の初期値をブロックの値にしていた
+                last_value = None;
             }
 
             Statement::Expression(expr) => {
@@ -276,8 +307,8 @@ fn eval_constexpr_block_inner(
                         continue;
                     }
                 }
-                let value = eval_constexpr_expr(expr, env)?;
-                last_value = Some(value);
+                // 文の位置の式は値が無くてもよい（最後の文なら、ブロックの値が無くなる）
+                last_value = eval_constexpr_expr_optional(expr, env)?;
             }
 
             _ => {
@@ -289,7 +320,7 @@ fn eval_constexpr_block_inner(
         }
     }
 
-    last_value.ok_or_else(|| vec![code_parse_error!("constexpr block has no value")])
+    Ok(last_value)
 }
 
 /// constexpr ブロック内での代入を処理する
@@ -363,20 +394,22 @@ fn eval_constexpr_assign(
     Ok(new_value)
 }
 
-/// constexpr ブロック内の if 式を評価する
+/// constexpr ブロック内の if 式を評価する。選んだ分岐が値を持たなければ `Ok(None)`
+///
+/// 評価するのは選んだ分岐だけなので、選ばなかった分岐が宣言で終わっていても検査しない。
 fn eval_constexpr_if(
     cond: &LocatedExpression,
     then_body: &[LocatedStatement],
     else_body: &[LocatedStatement],
     env: &mut ConstexprEnv,
-) -> Result<i64, Vec<CodeParseError>> {
+) -> Result<Option<i64>, Vec<CodeParseError>> {
     let cond_value = eval_constexpr_expr(cond, env)?;
     if cond_value != 0 {
-        eval_constexpr_block(then_body, env)
+        eval_constexpr_block_optional(then_body, env)
     } else if !else_body.is_empty() {
-        eval_constexpr_block(else_body, env)
+        eval_constexpr_block_optional(else_body, env)
     } else {
-        Ok(0) // else なしの if: 偽のとき 0
+        Ok(Some(0)) // else なしの if: 偽のとき 0
     }
 }
 

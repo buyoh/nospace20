@@ -1,0 +1,4 @@
+# A block ending with a constexpr declaration is void #
+func: __main() {
+  let: x({ 1; constexpr: K(1); });
+}

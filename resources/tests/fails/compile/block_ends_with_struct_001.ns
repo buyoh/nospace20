@@ -1,0 +1,4 @@
+# A block ending with a struct declaration is void #
+func: __main() {
+  let: x({ 1; struct: P(a); });
+}

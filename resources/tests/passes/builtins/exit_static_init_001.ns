@@ -1,0 +1,10 @@
+# __exit() in a function called from a static initializer (runs before __main) #
+func: f() {
+  __putc(65);
+  __exit();
+  return: 1;
+}
+static: s(f());
+func: __main() {
+  __putc(66);
+}

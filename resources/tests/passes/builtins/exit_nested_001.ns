@@ -1,0 +1,19 @@
+# __exit() inside a function call, a loop and nested blocks does not return to the caller #
+func: stop(n) {
+  let: i(0);
+  while: 1 {
+    {
+      if: i == n {
+        __puti(i);
+        __exit();
+      };
+    };
+    i += 1;
+  };
+  __puti(99);
+}
+func: __main() {
+  __putc(65);
+  stop(3);
+  __putc(66);
+}

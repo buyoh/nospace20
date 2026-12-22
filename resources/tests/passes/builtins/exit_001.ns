@@ -1,0 +1,6 @@
+# __exit() stops the program immediately #
+func: __main() {
+  __puti(1);
+  __exit();
+  __puti(2);
+}

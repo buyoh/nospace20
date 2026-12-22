@@ -1,0 +1,4 @@
+# A block ending with an empty namespace is void (the previous expression is not the value) #
+func: __main() {
+  let: v({ 5; namespace: N { } });
+}

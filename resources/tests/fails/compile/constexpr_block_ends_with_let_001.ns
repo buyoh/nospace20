@@ -1,0 +1,5 @@
+# A constexpr block ending with a declaration has no value #
+constexpr: K { let: a(3); };
+func: __main() {
+  __puti(K);
+}

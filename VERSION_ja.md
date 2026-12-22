@@ -7,17 +7,20 @@ TODO: Update Cargo.toml.
 MAJOR
 
 - Language: ルートスコープに宣言された `__main` だけがエントリポイントになる。関数内・ブロック内の `__main` は使われなくなった (以前はルートに無いときにそれが選ばれた)。そのようなプログラムは `__main function not found` になる
+- Language: 最後の文が宣言 (`let:`・`static:`・`func:`・`struct:`・`constexpr:` など種類を問わない) のブロックは void になった。値として使うとコンパイルエラー (`cannot use void expression as a value`) になる。以前は宣言の初期値 (`func:` などの宣言では直前の式の値) がブロックの値だった。`namespace:` で終わるブロックは、名前空間の本体の最後の文で型が決まる。if の分岐・for の条件のブロック・constexpr のブロックも同じ (`constexpr block has no value`)
 
 MINOR
 
 - Language: `final:` は初期値が必須になった。`final: x;` や `final: a[3];` は構文エラーになる (`final variable '...' requires an initial value`)
+- Language: プログラムを直ちに終了する組み込み関数 `__exit()` を追加 (Whitespace の `end` 命令を出力する)。引数は取らず、戻り値は void
+- Language: 変数の宣言の配列長に constexpr の式を書けるようになった (`constexpr: N(4); let: a[N];`、`let: b[N + 1]([1, 2]);`)。宣言したスコープの constexpr の式と同じ規則で評価する
 
 PATCH
 
 - Compiler: `>` と `<=` が、他の二項演算子と同様に左オペランドから評価されるようになった (以前は右オペランドが先に評価され、`__puti(1) > __puti(2)` のようにオペランドの副作用の順序が逆になっていた)。最適化 (`--opt condition-opt`) 後のコードも同様に修正した
 - Compiler: 引数付きの `__main` は意味解析エラーになる (`function '__main' cannot have arguments`。以前は実行時に stack underflow になった)。エラー位置は宣言を指す。テンプレートのインスタンス (`alias: __main(...)`) で作られた `__main` も同様
 - Spec: docs/spec.md を修正: `||` は左辺の値ではなく 1 を返す、配列も `final` にできる、文字列初期化子の例がコンパイルできるようにした、エスケープ表に `\"` を追加
-- Spec: 宣言で終わるブロックの値 (初期値なしの `let:` は 0、`static:` の宣言は無視される)、二項演算子の左から右への評価順、エントリポイント `__main` の規則、`final:` に初期値が必須であることを docs/spec.md に記載
+- Spec: 二項演算子の左から右への評価順、エントリポイント `__main` の規則、`final:` に初期値が必須であることを docs/spec.md に記載
 
 ## 5.0.0
 

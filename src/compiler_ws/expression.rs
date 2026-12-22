@@ -635,7 +635,29 @@ fn generate_function_call(
         }
         BuiltinFunctionKind::Alloc => generate_builtin_alloc(ctx, args),
         BuiltinFunctionKind::Free => generate_builtin_free(ctx, args),
+        BuiltinFunctionKind::Exit => generate_builtin_exit(ctx, args),
     }
+}
+
+/// __exit() - プログラムを直ちに終了する
+///
+/// `Exit` の後の `Push(0)` は実行されないが、「式のコードは値を 1 つ積む」というコード生成の約束を守るために出す
+/// （後続の到達不能な命令は peephole が除去する）。
+fn generate_builtin_exit(
+    ctx: &mut CodeGenContext,
+    args: &[Box<LocatedExecExpression>],
+) -> Result<WsProgram, CompileError> {
+    if !args.is_empty() {
+        return Err(make_error(
+            ctx,
+            format!("__exit expects 0 arguments, got {}", args.len()),
+        ));
+    }
+
+    let mut prog = WsProgram::new();
+    prog.push(Instruction::Exit);
+    prog.push(Instruction::Push(WsNumber(0)));
+    Ok(prog)
 }
 
 /// __puti(x) - 整数を10進数で出力

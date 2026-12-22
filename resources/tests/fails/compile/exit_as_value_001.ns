@@ -1,0 +1,4 @@
+# __exit() is void and cannot be used as a value #
+func: __main() {
+  let: x(__exit());
+}

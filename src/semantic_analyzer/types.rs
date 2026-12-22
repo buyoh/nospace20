@@ -1,7 +1,7 @@
 // 実行可能な中間表現の型定義
 
 use crate::base::SourceLocation;
-use crate::tree_parser::{Operator1, Operator2};
+use crate::tree_parser::{LocatedStatement, Operator1, Operator2};
 
 /// 式の値の型
 ///
@@ -79,6 +79,8 @@ pub enum BuiltinFunctionKind {
     Alloc,
     /// __free(ptr) - メモリ解放 (--std-ext alloc)
     Free,
+    /// __exit() - プログラムを直ちに終了する
+    Exit,
 }
 
 impl BuiltinFunctionKind {
@@ -95,6 +97,7 @@ impl BuiltinFunctionKind {
             "__trace" => Some(Self::Trace),
             "__alloc" => Some(Self::Alloc),
             "__free" => Some(Self::Free),
+            "__exit" => Some(Self::Exit),
             _ => None,
         }
     }
@@ -105,7 +108,7 @@ impl BuiltinFunctionKind {
             Self::Puti | Self::Putc | Self::Clog | Self::Assert | Self::AssertNot | Self::Trace => {
                 1
             }
-            Self::Geti | Self::Getc => 0,
+            Self::Geti | Self::Getc | Self::Exit => 0,
             Self::Alloc | Self::Free => 1,
         }
     }
@@ -261,6 +264,25 @@ pub(crate) struct LocatedExecStatement {
 pub(crate) struct Block {
     pub scope: super::Scope,
     pub statements: Vec<LocatedExecStatement>,
+    /// ソースの最後の文が宣言（変数・関数・struct・constexpr・alias・import・テンプレート。
+    /// namespace は本体の最後の文で判定）か。
+    /// true ならブロックの型は void（宣言の初期化の文が最後にあっても、それはブロックの値ではない）
+    pub ends_with_declaration: bool,
+}
+
+impl Block {
+    /// 意味解析した文の列から、元の AST の文の列 `ast_statements` に沿ってブロックを作る
+    pub(super) fn from_ast(
+        scope: super::Scope,
+        statements: Vec<LocatedExecStatement>,
+        ast_statements: &[LocatedStatement],
+    ) -> Self {
+        Self {
+            scope,
+            statements,
+            ends_with_declaration: super::statement::ends_with_declaration(ast_statements),
+        }
+    }
 }
 
 impl LocatedExecExpression {
@@ -307,7 +329,7 @@ impl ExecExpression {
             }
             ExecExpression::Block(block) => infer_block_type(block, func_return_types),
             ExecExpression::BuiltinFunction(kind, _) => match kind {
-                BuiltinFunctionKind::Trace => ValueType::Void,
+                BuiltinFunctionKind::Trace | BuiltinFunctionKind::Exit => ValueType::Void,
                 _ => ValueType::Int, // puti, putc, geti, getc, clog, assert, assert_not, alloc, free
             },
             ExecExpression::UserFunction(id_ref, _) => {
@@ -332,8 +354,12 @@ impl ExecExpression {
     }
 }
 
-/// ブロックの型を推論する（最後の式文の型）
+/// ブロックの型を推論する（最後の式文の型。ソースの最後の文が宣言なら void）
 pub(crate) fn infer_block_type(block: &Block, func_return_types: &[ValueType]) -> ValueType {
+    // 宣言の初期化は式文として出力されるので、最後の文だけでは宣言と式文を区別できない
+    if block.ends_with_declaration {
+        return ValueType::Void;
+    }
     match block.statements.last() {
         Some(located_stmt) => match &located_stmt.statement {
             ExecStatement::Expression(located_expr) => {

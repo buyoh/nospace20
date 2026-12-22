@@ -1,0 +1,9 @@
+# Static arrays sized by a template constexpr parameter are separate for each instance #
+func: counter(), alias: constexpr: n {
+  static: s[n]([0]);
+  s[0] += n;
+  return: s[0];
+}
+alias: c2(counter, 2);
+alias: c3(counter, 3);
+func: __main() { __puti(c2()); __putc(32); __puti(c3()); __putc(32); __puti(c2()); }

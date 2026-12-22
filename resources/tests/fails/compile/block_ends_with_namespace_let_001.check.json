@@ -1,0 +1,4 @@
+{
+  "type": "compile_error",
+  "contains": ["cannot use void expression as a value"]
+}

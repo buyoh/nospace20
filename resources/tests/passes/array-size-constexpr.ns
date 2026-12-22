@@ -1,0 +1,20 @@
+# Array sizes written with constexpr expressions (expression form, arithmetic, block form) #
+constexpr: N(4);
+constexpr: M { N * 2; };
+let: a[N];
+let: z(7);
+func: __main() {
+  let: b[N + 1]([1, 2]);
+  let: y(9);
+  let: c[M];
+  let: w(5);
+  a[3] = 5;
+  b[4] = 3;
+  c[7] = 8;
+  __puti(a[3]); __putc(32);
+  __puti(z); __putc(32);
+  __puti(b[0] + b[1] + b[4]); __putc(32);
+  __puti(y); __putc(32);
+  __puti(c[7]); __putc(32);
+  __puti(w);
+}

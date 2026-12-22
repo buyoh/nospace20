@@ -14,7 +14,7 @@ pub(crate) use self::expression::Operator2;
 pub(crate) use self::expression::TypeSpec;
 use self::statement::parse_to_statements;
 pub(crate) use self::statement::{
-    AliasArg, AliasParam, AliasParamKind, LocatedStatement, Statement, StructFieldDecl,
+    AliasArg, AliasParam, AliasParamKind, ArraySize, LocatedStatement, Statement, StructFieldDecl,
 };
 
 #[macro_use]

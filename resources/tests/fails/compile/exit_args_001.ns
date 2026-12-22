@@ -1,0 +1,4 @@
+# __exit() takes no arguments #
+func: __main() {
+  __exit(1);
+}

@@ -1,0 +1,5 @@
+# An array size must be a compile-time constant #
+func: __main() {
+  let: n(3);
+  let: a[n];
+}

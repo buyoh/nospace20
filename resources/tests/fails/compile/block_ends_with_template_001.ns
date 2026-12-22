@@ -1,0 +1,4 @@
+# A block ending with a template definition is void #
+func: __main() {
+  let: v({ 1; func: t(), alias: constexpr: n { return: n; } });
+}

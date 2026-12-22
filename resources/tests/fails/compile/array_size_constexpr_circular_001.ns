@@ -1,0 +1,6 @@
+# A circular constexpr used as an array size #
+constexpr: A(B);
+constexpr: B(A);
+func: __main() {
+  let: a[A];
+}

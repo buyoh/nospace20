@@ -13,7 +13,7 @@ use super::{
     analysis_tables::AnalysisTables,
     place::{check_assignable_target, check_not_final_target, is_place},
     scope::{CallBinding, ScopeResolver, ValueBinding},
-    types::{Block, ConditionMode, ExecExpression, LocatedExecExpression, ValueType},
+    types::{ConditionMode, ExecExpression, LocatedExecExpression, ValueType},
     with_default_location,
 };
 
@@ -224,21 +224,10 @@ pub(super) fn convert_to_exec_expression_with_resolver(
                 convert_to_exec_expression_with_resolver(cond, parent_resolver, tables)?;
             // void 型の式は条件式に使用不可
             require_int_type(&exec_cond, tables.functions.return_types())?;
-            let (s1, es1) = super::analyze_block_for_expression(stat1, parent_resolver, tables)?;
-            let (s2, es2) = super::analyze_block_for_expression(stat2, parent_resolver, tables)?;
+            let then_block = super::analyze_block_for_expression(stat1, parent_resolver, tables)?;
+            let else_block = super::analyze_block_for_expression(stat2, parent_resolver, tables)?;
             Ok(make_located_exec(
-                ExecExpression::If(
-                    ConditionMode::NonZero,
-                    exec_cond,
-                    Block {
-                        scope: s1.build(),
-                        statements: es1,
-                    },
-                    Block {
-                        scope: s2.build(),
-                        statements: es2,
-                    },
-                ),
+                ExecExpression::If(ConditionMode::NonZero, exec_cond, then_block, else_block),
                 loc,
             ))
         }
@@ -405,14 +394,8 @@ pub(super) fn convert_to_exec_expression_with_resolver(
             panic!("internal error: array initializer outside a variable declaration")
         }
         Expression::Block(statements) => {
-            let (s, es) = super::analyze_block_for_expression(statements, parent_resolver, tables)?;
-            Ok(make_located_exec(
-                ExecExpression::Block(Block {
-                    scope: s.build(),
-                    statements: es,
-                }),
-                loc,
-            ))
+            let block = super::analyze_block_for_expression(statements, parent_resolver, tables)?;
+            Ok(make_located_exec(ExecExpression::Block(block), loc))
         }
         Expression::Function(f, a) => {
             let mut args = Vec::new();

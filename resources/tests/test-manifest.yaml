@@ -3055,3 +3055,177 @@ tests:
     type: compile_error
     path: param_conflicts_with_body_namespace_constexpr_001
     comment: "Error: a parameter resolves to a constexpr of a namespace in the function body (registered names differ, so it is not a duplicate; the parameter used to be silently replaced)"
+
+  # ========================================
+  # __exit()
+  # ========================================
+  - name: test_builtins_exit_001
+    type: success_io
+    path: builtins/exit_001
+    comment: "__exit() stops the program; the statements after it do not run"
+
+  - name: test_builtins_exit_nested_001
+    type: success_io
+    path: builtins/exit_nested_001
+    comment: "__exit() inside a function call, a loop and nested blocks does not return to the caller"
+
+  - name: test_builtins_exit_root_001
+    type: success_io
+    path: builtins/exit_root_001
+    comment: "__exit() in a root statement stops the program before __main"
+
+  - name: test_builtins_exit_static_init_001
+    type: success_io
+    path: builtins/exit_static_init_001
+    comment: "__exit() in a function called from a static initializer stops the program before __main"
+
+  - name: test_compile_error_exit_as_value_001
+    type: compile_error
+    path: exit_as_value_001
+    comment: "Error: __exit() is void and cannot be used as a value"
+
+  - name: test_compile_error_exit_args_001
+    type: compile_error
+    path: exit_args_001
+    comment: "Error: __exit() takes no arguments"
+
+  # ========================================
+  # Array sizes written with constexpr expressions
+  # ========================================
+  - name: test_ok_array_size_constexpr
+    type: success_io
+    path: array-size-constexpr
+    comment: "Array sizes written with constexpr expressions (expression form, arithmetic, block form)"
+
+  - name: test_ok_array_size_constexpr_scope
+    type: success_io
+    path: array-size-constexpr-scope
+    comment: "Names in an array size are looked up like constexpr expressions (hoisting, namespaces, outer scopes, a scope without its own constexpr)"
+
+  - name: test_ok_array_size_constexpr_static
+    type: success_io
+    path: array-size-constexpr-static
+    comment: "Static arrays sized by constexpr in functions get their own global slots"
+
+  - name: test_ok_array_size_constexpr_template
+    type: success_io
+    path: array-size-constexpr-template
+    comment: "A template constexpr parameter used as an array size"
+
+  - name: test_compile_error_array_size_not_constant_001
+    type: compile_error
+    path: array_size_not_constant_001
+    comment: "Error: an array size must be a compile-time constant"
+
+  - name: test_compile_error_array_size_constexpr_zero_001
+    type: compile_error
+    path: array_size_constexpr_zero_001
+    comment: "Error: an array size given by a constexpr must be positive"
+
+  - name: test_compile_error_array_size_constexpr_negative_001
+    type: compile_error
+    path: array_size_constexpr_negative_001
+    comment: "Error: a negative array size written as an expression"
+
+  - name: test_compile_error_array_size_constexpr_too_many_001
+    type: compile_error
+    path: array_size_constexpr_too_many_001
+    comment: "Error: too many initializers for an array sized by a constexpr"
+
+  - name: test_compile_error_array_size_constexpr_string_too_long_001
+    type: compile_error
+    path: array_size_constexpr_string_too_long_001
+    comment: "Error: a string initializer longer than an array sized by a constexpr"
+
+  - name: test_compile_error_array_size_constexpr_circular_001
+    type: compile_error
+    path: array_size_constexpr_circular_001
+    comment: "Error: a circular constexpr used as an array size"
+
+  # ========================================
+  # Blocks ending with a declaration are void
+  # ========================================
+  - name: test_control_flow_block_ends_with_declaration_stmt_001
+    type: success_io
+    path: control_flow/block_ends_with_declaration_stmt_001
+    comment: "Blocks ending with a declaration are void but can be written as statements; a namespace is judged by its body; constexpr blocks allow such blocks in statement positions"
+
+  - name: test_compile_error_block_ends_with_let_001
+    type: compile_error
+    path: block_ends_with_let_001
+    comment: "Error: a block ending with a variable declaration is void"
+
+  - name: test_compile_error_block_ends_with_func_001
+    type: compile_error
+    path: block_ends_with_func_001
+    comment: "Error: a block ending with a function declaration is void (it used to take the value of the previous expression)"
+
+  - name: test_compile_error_block_ends_with_static_001
+    type: compile_error
+    path: block_ends_with_static_001
+    comment: "Error: a block ending with a static declaration is void"
+
+  - name: test_compile_error_block_ends_with_constexpr_001
+    type: compile_error
+    path: block_ends_with_constexpr_001
+    comment: "Error: a block ending with a constexpr declaration is void"
+
+  - name: test_compile_error_block_ends_with_struct_001
+    type: compile_error
+    path: block_ends_with_struct_001
+    comment: "Error: a block ending with a struct declaration is void"
+
+  - name: test_compile_error_block_ends_with_namespace_let_001
+    type: compile_error
+    path: block_ends_with_namespace_let_001
+    comment: "Error: a block ending with a namespace whose body ends with a declaration is void"
+
+  - name: test_compile_error_block_ends_with_empty_namespace_001
+    type: compile_error
+    path: block_ends_with_empty_namespace_001
+    comment: "Error: a block ending with an empty namespace is void"
+
+  - name: test_compile_error_if_branch_ends_with_let_001
+    type: compile_error
+    path: if_branch_ends_with_let_001
+    comment: "Error: an if expression whose branch ends with a declaration is void"
+
+  - name: test_compile_error_for_cond_ends_with_let_001
+    type: compile_error
+    path: for_cond_ends_with_let_001
+    comment: "Error: a for condition block ending with a declaration is void"
+
+  - name: test_compile_error_constexpr_block_ends_with_let_001
+    type: compile_error
+    path: constexpr_block_ends_with_let_001
+    comment: "Error: a constexpr block ending with a declaration has no value"
+
+  - name: test_compile_error_constexpr_nested_block_ends_with_let_001
+    type: compile_error
+    path: constexpr_nested_block_ends_with_let_001
+    comment: "Error: a nested block used as a value in a constexpr block must not end with a declaration"
+
+  - name: test_ok_array_size_constexpr_block_static
+    type: success_io
+    path: array-size-constexpr-block-static
+    comment: "Block-scope static arrays sized by constexpr get their own global slots"
+
+  - name: test_ok_array_size_constexpr_template_static
+    type: success_io
+    path: array-size-constexpr-template-static
+    comment: "Static arrays sized by a template constexpr parameter are separate for each instance"
+
+  - name: test_compile_error_block_ends_with_alias_001
+    type: compile_error
+    path: block_ends_with_alias_001
+    comment: "Error: a block ending with an alias declaration is void"
+
+  - name: test_compile_error_block_ends_with_template_001
+    type: compile_error
+    path: block_ends_with_template_001
+    comment: "Error: a block ending with a template definition is void"
+
+  - name: test_compile_error_block_ends_with_template_instance_001
+    type: compile_error
+    path: block_ends_with_template_instance_001
+    comment: "Error: a block ending with a template instantiation is void"

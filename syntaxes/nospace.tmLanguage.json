@@ -50,7 +50,7 @@
         },
         {
           "name": "support.function.io.nospace",
-          "match": "\\b(__puti|__putc|__geti|__getc)\\b"
+          "match": "\\b(__puti|__putc|__geti|__getc|__exit)\\b"
         }
       ]
     },

@@ -1,0 +1,4 @@
+# A for condition block ending with a declaration is void #
+func: __main() {
+  for: { } { let: c(1); } { } { };
+}

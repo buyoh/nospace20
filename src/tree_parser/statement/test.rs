@@ -130,7 +130,7 @@ fn test_parse_let_statement() {
         Statement::VariableDeclaration(name, expr, is_static, _, array_size, type_annot) => {
             assert_eq!(name, "x");
             assert_eq!(*is_static, false); // non-static
-            assert_eq!(*array_size, None); // not an array
+            assert!(array_size.is_none()); // not an array
             assert!(type_annot.is_none());
             match expr.expression {
                 Expression::Factor(0) => (), // デフォルト値は0
@@ -522,7 +522,7 @@ fn test_parse_array_declaration() {
         Statement::VariableDeclaration(name, expr, is_static, _, array_size, type_annot) => {
             assert_eq!(name, "arr");
             assert_eq!(*is_static, false);
-            assert_eq!(*array_size, Some(4));
+            assert!(matches!(array_size, Some(ArraySize::Literal(4))));
             assert!(type_annot.is_none());
             match expr.expression {
                 Expression::Factor(0) => (), // デフォルト初期化
@@ -533,6 +533,47 @@ fn test_parse_array_declaration() {
             "Expected Statement::VariableDeclaration, got: {:?}",
             stmts[0].statement
         ),
+    }
+}
+
+// 配列宣言（サイズが式）: let: arr[N + 1]; let: b;
+// サイズの式は ArraySize::Constexpr として残り、式の後の `]` が消費されて次の宣言子が読める
+#[test]
+fn test_parse_array_declaration_constexpr_size() {
+    let tokens = vec![
+        token_keyword_let(),
+        token_ident("arr"),
+        token_bracket_l(),
+        token_ident("N"),
+        (Token::Plus, TokenInfo { code_pointer: 0 }),
+        token_number(1),
+        token_bracket_r(),
+        token_comma(),
+        token_ident("b"),
+        token_semicolon(),
+    ];
+    let (stmts, errs) = parse_stmts(tokens);
+    assert!(errs.is_empty(), "Expected no errors, got: {:?}", errs);
+    assert_eq!(stmts.len(), 2);
+    match &stmts[0].statement {
+        Statement::VariableDeclaration(name, _, _, _, Some(ArraySize::Constexpr(size)), _) => {
+            assert_eq!(name, "arr");
+            assert!(matches!(
+                size.expression,
+                Expression::Operation2(Operator2::Plus, _, _)
+            ));
+        }
+        other => panic!(
+            "Expected an array declaration with a constexpr size, got: {:?}",
+            other
+        ),
+    }
+    match &stmts[1].statement {
+        Statement::VariableDeclaration(name, _, _, _, array_size, _) => {
+            assert_eq!(name, "b");
+            assert!(array_size.is_none());
+        }
+        other => panic!("Expected Statement::VariableDeclaration, got: {:?}", other),
     }
 }
 
@@ -574,7 +615,7 @@ fn assert_array_initializer_declaration(
         Statement::VariableDeclaration(name, init, is_static, _, array_size, type_annot) => {
             assert_eq!(name, expected_name);
             assert!(!*is_static);
-            assert_eq!(*array_size, Some(expected_size));
+            assert!(matches!(array_size, Some(ArraySize::Literal(n)) if *n == expected_size));
             assert!(type_annot.is_none());
             match &init.expression {
                 Expression::Operation2(Operator2::Assign, left, right) => {

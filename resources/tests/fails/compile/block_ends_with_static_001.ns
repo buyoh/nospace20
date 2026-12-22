@@ -1,0 +1,4 @@
+# A block ending with a static declaration is void #
+func: __main() {
+  let: x({ 9; static: s(3); });
+}

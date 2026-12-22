@@ -1,0 +1,5 @@
+# Too many initializers for an array sized by a constexpr #
+constexpr: N(2);
+func: __main() {
+  let: a[N]([1, 2, 3]);
+}

@@ -1,0 +1,5 @@
+# A nested block used as a value in a constexpr block must not end with a declaration #
+constexpr: K { 1 + { let: a(3); }; };
+func: __main() {
+  __puti(K);
+}

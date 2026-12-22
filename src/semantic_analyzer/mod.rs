@@ -41,7 +41,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use alias::collect_alias_map;
 use analysis_tables::AnalysisTables;
-use constexpr::{collect_constexpr_table, ScopeNameSource};
+use constexpr::{collect_constexpr_table, ArraySizeExpr, ScopeNameSource};
 use return_analysis::{guarantees_return, has_return_statement};
 use scope::{FunctionIndex, Identifier, ScopeBuilder, ScopeResolver, ScopeType};
 use struct_resolver::collect_struct_declarations;
@@ -50,7 +50,9 @@ use template::expand_template_instantiations;
 use crate::{
     base::CodeParseError,
     code_parse_error,
-    tree_parser::{LocatedStatement, Statement, TypeSpec},
+    tree_parser::{
+        ArraySize, LocatedExpression as AstLocatedExpression, LocatedStatement, Statement, TypeSpec,
+    },
 };
 
 // tests.rs が `use super::*;` でこれらの型を使用するため、テスト時のみインポートする
@@ -76,18 +78,21 @@ pub use types::{BuiltinFunctionKind, IdentifierRef, ValueType};
 /// バグ: 以前は一時的な空の関数表を渡していたため、ブロック内の関数のインデックスが 0 から振られ、
 /// 解析後にその表が捨てられた。呼び出しは本来の関数表の別の関数（多くは __main）を指していた。
 /// 解決策: 親の関数表（`FunctionTable`）を共有し、ブロック内の関数も全体の関数表に登録する。
+///
+/// ブロックの値の型が決まるよう、AST の文の列から `Block::ends_with_declaration` も設定して返す。
 fn analyze_block_for_expression(
     statements: &Vec<LocatedStatement>,
     parent_resolver: &ScopeResolver,
     tables: &mut AnalysisTables,
-) -> Result<(ScopeBuilder, Vec<LocatedExecStatement>), Vec<CodeParseError>> {
-    analyze_internal_with_parent(
+) -> Result<Block, Vec<CodeParseError>> {
+    let (scope, exec_statements) = analyze_internal_with_parent(
         statements,
         ScopeType::Block,
         None,
         Some(parent_resolver),
         tables,
-    )
+    )?;
+    Ok(Block::from_ast(scope.build(), exec_statements, statements))
 }
 
 fn analyze_internal(
@@ -218,12 +223,15 @@ fn analyze_internal_with_parent(
 
     // パス1c: 変数宣言収集（ホイスティング対応）
     // 名前空間内の変数もマングル名で登録する
+    // 配列サイズが constexpr の式の変数と、グローバル領域に置く static 変数は、constexpr の評価の後に
+    // `resolve_variable_sizes` でサイズ・スロットを決める
+    let mut deferred_variables: Vec<DeferredVariable> = Vec::new();
     scan_variable_declarations(
         statements,
         "",
         is_static,
         &mut scope,
-        &mut tables.global_slots,
+        &mut deferred_variables,
     )?;
 
     // 同じスコープの constexpr・alias と、変数（引数を含む）・関数・他の constexpr・alias の重複を検査する
@@ -234,10 +242,35 @@ fn analyze_internal_with_parent(
     // constexpr の式に書いた名前は、式の中の名前と同じ規則（スコープ優先）で引く。同じスコープの変数・関数が
     // 外側の constexpr を隠すことを判定するため、変数・関数の登録（パス 1b・1c）の後に評価する
     // （以前はパス 0 で、同じスコープの constexpr だけを見て評価していた）
-    let constexpr_table_temp = collect_constexpr_table(
+    // 変数の宣言の配列サイズ `[式]` も、同じ評価器で（同じスコープの constexpr と同じ規則で）評価する
+    let array_size_exprs: Vec<ArraySizeExpr> = deferred_variables
+        .iter()
+        .filter_map(|deferred| {
+            deferred.size_expr.map(|expr| ArraySizeExpr {
+                registered_name: &deferred.registered_name,
+                expr,
+            })
+        })
+        .collect();
+    let constexpr_results = collect_constexpr_table(
         statements,
         &import_bundle.import_table,
         &ScopeNameSource::new(&alias_map_temp, &scope.identifier_map, parent_resolver),
+        &array_size_exprs,
+    )?;
+    let constexpr_table_temp = constexpr_results.constants;
+    // 評価結果は array_size_exprs と同じ順。変数（ScopeBuilder::variables の添字）で引けるようにする
+    let size_values: BTreeMap<usize, i64> = deferred_variables
+        .iter()
+        .filter(|deferred| deferred.size_expr.is_some())
+        .map(|deferred| deferred.var_index)
+        .zip(constexpr_results.array_sizes)
+        .collect();
+    resolve_variable_sizes(
+        &deferred_variables,
+        &size_values,
+        &mut scope,
+        &mut tables.global_slots,
     )?;
 
     // 変数名からインデックスへのマッピングを先に構築（resolver で使用）
@@ -745,15 +778,34 @@ fn scan_function_declarations(
     Ok(())
 }
 
-/// パス1b: 変数宣言を再帰的にスキャンしてスコープビルダーに登録する（名前空間対応）
+/// パス1c で登録し、サイズ・グローバル領域のスロットの決定を constexpr の評価の後に回す変数
+///
+/// constexpr の評価は同じスコープの変数の名前（「定数ではない」の判定）を使うので、変数の登録はその前に要る。
+/// 一方、配列サイズに constexpr の式を書けるので、サイズと、サイズで決まるグローバル領域のスロットは評価の後に決める。
+struct DeferredVariable<'s> {
+    /// `ScopeBuilder::variables` の添字
+    var_index: usize,
+    /// 登録名（名前空間内ならマングル名）
+    registered_name: String,
+    /// 宣言の位置（エラー位置）
+    location: usize,
+    /// 配列サイズの式（`ArraySize::Constexpr`）。None ならサイズは登録時に決定済み
+    size_expr: Option<&'s AstLocatedExpression>,
+    /// 関数スコープ・ブロックスコープの static 変数（グローバル領域にスロットを割り当てる）
+    needs_global_slot: bool,
+}
+
+/// パス1c: 変数宣言を再帰的にスキャンしてスコープビルダーに登録する（名前空間対応）
 ///
 /// 名前空間内の変数は `{ns_prefix}{name}` でマングルされて登録される。
-fn scan_variable_declarations(
-    statements: &[LocatedStatement],
+/// 配列サイズが constexpr の式の変数と、グローバル領域に置く static 変数は `deferred` に記録し、
+/// サイズ・スロットは `resolve_variable_sizes` で決める。
+fn scan_variable_declarations<'s>(
+    statements: &'s [LocatedStatement],
     ns_prefix: &str,
     is_static: bool,
     scope: &mut ScopeBuilder,
-    global_slots: &mut analysis_tables::GlobalSlotAllocator,
+    deferred: &mut Vec<DeferredVariable<'s>>,
 ) -> Result<(), Vec<CodeParseError>> {
     for located_stat in statements {
         match &located_stat.statement {
@@ -768,19 +820,22 @@ fn scan_variable_declarations(
                 let mangled_name = format!("{}{}", ns_prefix, name);
                 // グローバル変数は暗黙的に static、明示的 static も考慮
                 let final_is_static = *is_static_explicit || is_static;
+                // サイズが constexpr の式なら、ここでは仮に「配列でない int」として登録する。
+                // 仮の値は resolve_variable_sizes で上書きされるまで読まれない（constexpr の評価が使うのは
+                // identifier_map の名前だけ）
+                let size_expr = match array_size {
+                    Some(ArraySize::Constexpr(expr)) => Some(&**expr),
+                    _ => None,
+                };
                 // バグ: `n as usize` は usize が 32bit の環境（wasm32）で上位ビットを切り捨てていた。
                 // 解決策: usize::try_from で変換し、収まらない場合は意味解析エラーにする。
                 let mut effective_array_size = match array_size {
-                    Some(n) => Some(usize::try_from(*n).map_err(|_| {
-                        vec![code_parse_error!(
-                            located_stat.location.start,
-                            format!(
-                                "semantic error: array size of '{}' is too large",
-                                mangled_name
-                            )
-                        )]
-                    })?),
-                    None => None,
+                    Some(ArraySize::Literal(n)) => Some(array_size_to_usize(
+                        *n,
+                        &mangled_name,
+                        located_stat.location.start,
+                    )?),
+                    Some(ArraySize::Constexpr(_)) | None => None,
                 };
                 let value_type = if let Some(spec) = type_annot {
                     resolve_value_type(spec, scope).map_err(|errors| {
@@ -814,6 +869,7 @@ fn scan_variable_declarations(
                     effective_array_size = Some(*size);
                 }
 
+                let var_index = scope.variables.len();
                 scope.add_variable(
                     &mangled_name,
                     Variable {
@@ -831,29 +887,21 @@ fn scan_variable_declarations(
                 // バグ: ブロックの static はブロックのフレームのスロットに置かれ、呼び出しをまたいで値が残らず、
                 // 初期化文も実行されなかった。関数の static も関数ごとの領域を各バックエンドが推測して引いていた。
                 // 解決策: ルートの変数の後ろのグローバル領域にスロットを割り当て、is_global の参照で引く
-                // （add_variable の成功後に割り当てるので、重複宣言のエラーでスロットだけが進むことは無い）
-                if !is_static && *is_static_explicit {
-                    let slot = global_slots
-                        .allocate(effective_array_size.unwrap_or(1))
-                        .ok_or_else(|| {
-                            vec![code_parse_error!(
-                                located_stat.location.start,
-                                format!(
-                                    "semantic error: total size of global and static variables is too large (at '{}')",
-                                    mangled_name
-                                )
-                            )]
-                        })?;
-                    let var = scope
-                        .variables
-                        .last_mut()
-                        .expect("the variable was just added");
-                    var.global_slot = Some(slot);
+                // （割り当ては、サイズが決まった後に resolve_variable_sizes で宣言順に行う）
+                let needs_global_slot = !is_static && *is_static_explicit;
+                if size_expr.is_some() || needs_global_slot {
+                    deferred.push(DeferredVariable {
+                        var_index,
+                        registered_name: mangled_name,
+                        location: located_stat.location.start,
+                        size_expr,
+                        needs_global_slot,
+                    });
                 }
             }
             Statement::NamespaceDeclaration(ns_name, body) => {
                 let sub_prefix = format!("{}{}$", ns_prefix, ns_name);
-                scan_variable_declarations(body, &sub_prefix, is_static, scope, global_slots)?;
+                scan_variable_declarations(body, &sub_prefix, is_static, scope, deferred)?;
             }
             // 以下はパス0で処理済み
             Statement::FunctionDeclaration(_, _, _, _)
@@ -861,6 +909,69 @@ fn scan_variable_declarations(
             | Statement::ConstexprDeclaration(_, _)
             | Statement::AliasIdentifier(_, _) => {}
             _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// 配列サイズの値を usize に変換する。収まらなければ意味解析エラー
+fn array_size_to_usize(
+    size: i64,
+    registered_name: &str,
+    location: usize,
+) -> Result<usize, Vec<CodeParseError>> {
+    usize::try_from(size).map_err(|_| {
+        vec![code_parse_error!(
+            location,
+            format!(
+                "semantic error: array size of '{}' is too large",
+                registered_name
+            )
+        )]
+    })
+}
+
+/// パス1c で後回しにした変数の、配列サイズとグローバル領域のスロットを決める
+///
+/// `size_values` は、`deferred` のうち `size_expr` を持つものの式の値（`var_index` → 値）。
+/// グローバル領域のスロットは、static 変数の宣言順に割り当てる。
+fn resolve_variable_sizes(
+    deferred: &[DeferredVariable],
+    size_values: &BTreeMap<usize, i64>,
+    scope: &mut ScopeBuilder,
+    global_slots: &mut analysis_tables::GlobalSlotAllocator,
+) -> Result<(), Vec<CodeParseError>> {
+    for deferred_var in deferred {
+        if let Some(size_expr) = deferred_var.size_expr {
+            let size = *size_values
+                .get(&deferred_var.var_index)
+                .expect("a size value is evaluated for each size expression");
+            if size <= 0 {
+                return Err(vec![code_parse_error!(
+                    size_expr.location.start,
+                    "semantic error: array size must be positive"
+                )]);
+            }
+            let size =
+                array_size_to_usize(size, &deferred_var.registered_name, deferred_var.location)?;
+            let var = &mut scope.variables[deferred_var.var_index];
+            var.array_size = Some(size);
+            var.value_type = ValueType::Array(Box::new(ValueType::Int), size);
+        }
+        if deferred_var.needs_global_slot {
+            let var = &mut scope.variables[deferred_var.var_index];
+            let slot = global_slots
+                .allocate(var.array_size.unwrap_or(1))
+                .ok_or_else(|| {
+                    vec![code_parse_error!(
+                        deferred_var.location,
+                        format!(
+                            "semantic error: total size of global and static variables is too large (at '{}')",
+                            deferred_var.registered_name
+                        )
+                    )]
+                })?;
+            var.global_slot = Some(slot);
         }
     }
     Ok(())

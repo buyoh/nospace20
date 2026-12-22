@@ -1,0 +1,12 @@
+# Block-scope static arrays sized by constexpr get their own global slots #
+constexpr: N(2);
+func: f(k) {
+  {
+    static: a[N + 1]([0, 0, 0]);
+    static: b(0);
+    a[2] += k;
+    b += 100;
+    __puti(a[2] + b); __putc(32);
+  };
+}
+func: __main() { f(1); f(2); }

@@ -1,0 +1,23 @@
+# Names in an array size are looked up like constexpr expressions: hoisting, namespaces, outer scopes #
+let: a[K];
+constexpr: K(3);
+namespace: NS {
+  constexpr: K(2);
+  let: c[K];
+  let: after(4);
+}
+constexpr: N(2);
+# the function scope has no constexpr of its own #
+func: f() {
+  let: d[N];
+  let: e(6);
+  d[1] = 1;
+  return: d[1] + e;
+}
+func: __main() {
+  a[2] = 1;
+  NS$c[1] = 3;
+  __puti(a[2]); __putc(32);
+  __puti(NS$c[1] + NS$after); __putc(32);
+  __puti(f());
+}

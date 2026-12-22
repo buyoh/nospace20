@@ -1,0 +1,5 @@
+# An array size given by a constexpr must be positive #
+constexpr: Z(0);
+func: __main() {
+  let: a[Z];
+}

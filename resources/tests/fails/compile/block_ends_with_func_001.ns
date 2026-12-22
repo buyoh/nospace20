@@ -1,0 +1,4 @@
+# A block ending with a function declaration is void (it used to take the value of the previous expression) #
+func: __main() {
+  __puti({ 5; func: g() {} });
+}

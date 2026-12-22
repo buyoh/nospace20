@@ -7,7 +7,7 @@ use super::super::expression::{
     parse_expression, Expression, LocatedExpression, Operator2, TypeSpec,
 };
 use super::super::type_spec::parse_type_spec;
-use super::{LocatedStatement, Statement, StatementBuilder};
+use super::{ArraySize, LocatedStatement, Statement, StatementBuilder};
 
 impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
     /// `let:` または `static:` キーワードを消費して変数宣言をパースする。
@@ -32,7 +32,10 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         self.parse_variable_declarations(start_pos, false, true) // is_static=false, is_final=true
     }
 
-    /// 配列サイズ `[N]` または `[]` をパースする。
+    /// 配列サイズ `[N]`・`[式]` または `[]` をパースする。
+    ///
+    /// `[` の中は式として読む。整数リテラル（`Expression::Factor`）なら `ArraySize::Literal` としてここで正の値かを
+    /// 検査し、それ以外の式は `ArraySize::Constexpr` として意味解析での評価に回す。
     ///
     /// 戻り値:
     /// - `Some((bracket_specified, array_size))`: 正常にパース完了
@@ -41,63 +44,60 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         &mut self,
         start_pos: usize,
         results: &mut Vec<LocatedStatement>,
-    ) -> Option<(bool, Option<i64>)> {
-        if let Some((Token::BracketL, _)) = self.cur.iter.peek() {
-            self.cur.iter.next(); // '[' を消費
+    ) -> Option<(bool, Option<ArraySize>)> {
+        let Some((Token::BracketL, _)) = self.cur.iter.peek() else {
+            return Some((false, None));
+        };
+        self.cur.iter.next(); // '[' を消費
 
-            if let Some((Token::BracketR, _)) = self.cur.iter.peek() {
-                // "[]" - サイズ省略（初期化から推論）
-                self.cur.iter.next(); // ']' を消費
-                return Some((true, None));
-            }
-
-            // "[N]" - サイズ指定（定数のみ）
-            let size = match self.cur.iter.next() {
-                Some((Token::Number(n), token_info)) => {
-                    if *n <= 0 {
-                        // エラー: 配列サイズは正の整数でなければならない
-                        // Quality-1: エラー位置をサイズ値のトークン位置に修正
-                        let err_pos = token_info.code_pointer;
-                        let err_idx = self.cur.add_parse_error(
-                            &TokenInfo {
-                                code_pointer: err_pos,
-                            },
-                            "array size must be positive",
-                        );
-                        results.push(LocatedStatement {
-                            statement: Statement::Invalid(err_idx),
-                            location: SourceLocation::from_single(start_pos),
-                        });
-                        return None;
-                    }
-                    *n
-                }
-                Some((_, token_info)) => {
-                    let err_idx = self
-                        .cur
-                        .add_parse_error(token_info, "expected array size or ']'");
-                    results.push(LocatedStatement {
-                        statement: Statement::Invalid(err_idx),
-                        location: SourceLocation::from_single(start_pos),
-                    });
-                    return None;
-                }
-                None => {
-                    let err_idx = self.cur.add_end_error("unexpected end of input");
-                    results.push(LocatedStatement {
-                        statement: Statement::Invalid(err_idx),
-                        location: SourceLocation::from_single(start_pos),
-                    });
-                    return None;
-                }
-            };
-
-            // ']' を消費
-            match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::BracketR);
-            Some((true, Some(size)))
-        } else {
-            Some((false, None))
+        if let Some((Token::BracketR, _)) = self.cur.iter.peek() {
+            // "[]" - サイズ省略（初期化から推論）
+            self.cur.iter.next(); // ']' を消費
+            return Some((true, None));
         }
+
+        if self.cur.iter.peek().is_none() {
+            let err_idx = self.cur.add_end_error("unexpected end of input");
+            results.push(LocatedStatement {
+                statement: Statement::Invalid(err_idx),
+                location: SourceLocation::from_single(start_pos),
+            });
+            return None;
+        }
+
+        // "[N]" / "[式]"
+        let size_expr = parse_expression(self.cur);
+        let size = match size_expr.expression {
+            Expression::Factor(n) => {
+                if n <= 0 {
+                    // エラー: 配列サイズは正の整数でなければならない（位置はサイズの式）
+                    let err_idx = self.cur.add_parse_error(
+                        &TokenInfo {
+                            code_pointer: size_expr.location.start,
+                        },
+                        "array size must be positive",
+                    );
+                    results.push(LocatedStatement {
+                        statement: Statement::Invalid(err_idx),
+                        location: SourceLocation::from_single(start_pos),
+                    });
+                    return None;
+                }
+                ArraySize::Literal(n)
+            }
+            Expression::Invalid(err_idx) => {
+                results.push(LocatedStatement {
+                    statement: Statement::Invalid(err_idx),
+                    location: SourceLocation::from_single(start_pos),
+                });
+                return None;
+            }
+            _ => ArraySize::Constexpr(size_expr),
+        };
+
+        // ']' を消費
+        match_expect_token_unused!(self.cur, self.cur.iter.next(), Token::BracketR);
+        Some((true, Some(size)))
     }
 
     /// 配列の文字列初期化 `("Hello")` をパースして宣言文を `results` へ追加する。
@@ -108,7 +108,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         &mut self,
         id: &str,
         start_pos: usize,
-        array_size: Option<i64>,
+        array_size: Option<ArraySize>,
         is_static: bool,
         is_final: bool,
         results: &mut Vec<LocatedStatement>,
@@ -129,28 +129,31 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         let string_size = (chars.len() + 1) as i64;
 
         // サイズチェック or 推論
-        let actual_size = if let Some(explicit_size) = array_size {
-            if string_size > explicit_size {
-                // Quality-1: エラー位置は start_pos（宣言の先頭）のまま適切
-                let err_idx = self.cur.add_parse_error(
-                    &TokenInfo {
-                        code_pointer: start_pos,
-                    },
-                    format!(
-                        "string literal too long for array of size {}: needs {}",
-                        explicit_size, string_size
-                    ),
-                );
-                results.push(LocatedStatement {
-                    statement: Statement::Invalid(err_idx),
-                    location: SourceLocation::from_single(start_pos),
-                });
-                return false;
+        // サイズが constexpr の式なら、値の数は意味解析で検査する（パーサではサイズが分からない）
+        let actual_size = match array_size {
+            Some(ArraySize::Literal(explicit_size)) => {
+                if string_size > explicit_size {
+                    // Quality-1: エラー位置は start_pos（宣言の先頭）のまま適切
+                    let err_idx = self.cur.add_parse_error(
+                        &TokenInfo {
+                            code_pointer: start_pos,
+                        },
+                        format!(
+                            "string literal too long for array of size {}: needs {}",
+                            explicit_size, string_size
+                        ),
+                    );
+                    results.push(LocatedStatement {
+                        statement: Statement::Invalid(err_idx),
+                        location: SourceLocation::from_single(start_pos),
+                    });
+                    return false;
+                }
+                ArraySize::Literal(explicit_size)
             }
-            explicit_size
-        } else {
+            Some(size @ ArraySize::Constexpr(_)) => size,
             // '[]' の場合: 文字列長から推論
-            string_size
+            None => ArraySize::Literal(string_size),
         };
 
         let end_pos = self.cur.current_pos();
@@ -190,7 +193,7 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         &mut self,
         id: &str,
         start_pos: usize,
-        array_size: Option<i64>,
+        array_size: Option<ArraySize>,
         is_static: bool,
         is_final: bool,
         results: &mut Vec<LocatedStatement>,
@@ -234,31 +237,34 @@ impl<'c, 'b: 'a, 'a> StatementBuilder<'c, 'b, 'a> {
         }
 
         // サイズチェック or 推論
-        let actual_size = if let Some(explicit_size) = array_size {
-            // バグ: `explicit_size as usize` は wasm32 で上位ビットが切り捨てられ、
-            // 正しいプログラムが too many initializers になっていた。
-            // 解決策: 要素数を i64 に変換して i64 同士で比較する（i64 に収まらない要素数は常に超過）。
-            if i64::try_from(init_values.len()).map_or(true, |len| len > explicit_size) {
-                let err_idx = self.cur.add_parse_error(
-                    &TokenInfo {
-                        code_pointer: start_pos,
-                    },
-                    format!(
-                        "too many initializers for array of size {}: got {}",
-                        explicit_size,
-                        init_values.len()
-                    ),
-                );
-                results.push(LocatedStatement {
-                    statement: Statement::Invalid(err_idx),
-                    location: SourceLocation::from_single(start_pos),
-                });
-                return false;
+        // サイズが constexpr の式なら、値の数は意味解析で検査する（パーサではサイズが分からない）
+        let actual_size = match array_size {
+            Some(ArraySize::Literal(explicit_size)) => {
+                // バグ: `explicit_size as usize` は wasm32 で上位ビットが切り捨てられ、
+                // 正しいプログラムが too many initializers になっていた。
+                // 解決策: 要素数を i64 に変換して i64 同士で比較する（i64 に収まらない要素数は常に超過）。
+                if i64::try_from(init_values.len()).map_or(true, |len| len > explicit_size) {
+                    let err_idx = self.cur.add_parse_error(
+                        &TokenInfo {
+                            code_pointer: start_pos,
+                        },
+                        format!(
+                            "too many initializers for array of size {}: got {}",
+                            explicit_size,
+                            init_values.len()
+                        ),
+                    );
+                    results.push(LocatedStatement {
+                        statement: Statement::Invalid(err_idx),
+                        location: SourceLocation::from_single(start_pos),
+                    });
+                    return false;
+                }
+                ArraySize::Literal(explicit_size)
             }
-            explicit_size
-        } else {
+            Some(size @ ArraySize::Constexpr(_)) => size,
             // '[]' の場合: リスト長から推論
-            init_values.len() as i64
+            None => ArraySize::Literal(init_values.len() as i64),
         };
 
         let end_pos = self.cur.current_pos();
@@ -577,7 +583,7 @@ fn array_initializer_declaration(
     values: Vec<Box<LocatedExpression>>,
     is_static: bool,
     is_final: bool,
-    array_size: i64,
+    array_size: ArraySize,
     loc: &SourceLocation,
 ) -> LocatedStatement {
     let init = LocatedExpression {

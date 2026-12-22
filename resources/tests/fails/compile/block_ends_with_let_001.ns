@@ -1,0 +1,4 @@
+# A block ending with a variable declaration is void #
+func: __main() {
+  let: x({ let: y(7); });
+}

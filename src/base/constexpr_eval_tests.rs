@@ -246,7 +246,7 @@ fn test_eval_block_array_error() {
             make_factor(1),
             false,
             false,
-            Some(1),
+            Some(crate::tree_parser::ArraySize::Literal(1)),
             None,
         ),
         location: dummy_loc(),

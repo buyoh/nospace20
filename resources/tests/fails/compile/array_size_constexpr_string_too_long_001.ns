@@ -1,0 +1,5 @@
+# A string initializer longer than an array sized by a constexpr #
+constexpr: N(2);
+func: __main() {
+  let: s[N]("ab");
+}

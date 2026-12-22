@@ -1,0 +1,4 @@
+# A namespace is judged by the last statement of its body: a body ending with a declaration is void #
+func: __main() {
+  let: v({ namespace: N { let: a(1); } });
+}

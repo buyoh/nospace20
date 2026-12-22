@@ -1,0 +1,13 @@
+# Blocks ending with a declaration are void; they can still be written as statements #
+constexpr: K { { let: a(1); }; 3; };
+constexpr: L { if: 1 { let: t(1); }; 4; };
+func: __main() {
+  { let: y(7); };
+  if: 1 { let: a(1); };
+  let: w({ let: y(7); y; });
+  let: v({ namespace: N { 8; } });
+  __puti(w); __putc(32);
+  __puti(v); __putc(32);
+  __puti(K); __putc(32);
+  __puti(L);
+}

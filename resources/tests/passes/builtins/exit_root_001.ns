@@ -1,0 +1,6 @@
+# __exit() in a root statement (runs before __main) #
+__putc(65);
+__exit();
+func: __main() {
+  __putc(66);
+}

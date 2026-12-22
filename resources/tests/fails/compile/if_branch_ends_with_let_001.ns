@@ -1,0 +1,4 @@
+# An if expression whose branch ends with a declaration is void #
+func: __main() {
+  let: x(if: 1 { let: a(1); } else: { 2; });
+}

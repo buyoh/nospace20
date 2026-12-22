@@ -1,0 +1,4 @@
+{
+  "type": "compile_error",
+  "contains": ["too many initializers for array of size 2: got 3"]
+}

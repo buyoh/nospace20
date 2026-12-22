@@ -22,6 +22,35 @@ use super::{
     },
 };
 
+/// 文の列の最後の文が宣言か（ブロックの値が void になるか）
+///
+/// 宣言は種類を問わない。`namespace:` は本体の文が外側のスコープに展開されるので、本体の最後の文で判定する
+/// （本体が空の名前空間は、文を持たない宣言として true）。空の列は false（文が無いので、もともと void）。
+pub(super) fn ends_with_declaration(statements: &[LocatedStatement]) -> bool {
+    let Some(last) = statements.last() else {
+        return false;
+    };
+    // 文の種類を追加したときに判断を強制するため、`_` を使わずに全バリアントを列挙する
+    match &last.statement {
+        Statement::VariableDeclaration(..)
+        | Statement::ConstexprDeclaration(..)
+        | Statement::AliasIdentifier(..)
+        | Statement::FunctionDeclaration(..)
+        | Statement::TemplateFunctionDefinition { .. }
+        | Statement::AliasInstantiation { .. }
+        | Statement::ImportDeclaration { .. }
+        | Statement::StructDeclaration(..) => true,
+        Statement::NamespaceDeclaration(_, body) => body.is_empty() || ends_with_declaration(body),
+        Statement::Expression(_)
+        | Statement::Return(_)
+        | Statement::Break
+        | Statement::Continue
+        | Statement::While(..)
+        | Statement::For(..)
+        | Statement::Invalid(_) => false,
+    }
+}
+
 /// Pass 2: 文リストを ExecStatement リストに変換する
 ///
 /// `analyze_internal_with_parent` の Pass 2 処理をまとめた関数。
@@ -372,10 +401,7 @@ pub(super) fn convert_to_exec_statements(
                 tables.functions.define(
                     global_idx,
                     arg_indices,
-                    Block {
-                        scope: built_scope,
-                        statements: es,
-                    },
+                    Block::from_ast(built_scope, es, block),
                 );
             }
             Statement::Return(e) => {
@@ -449,16 +475,9 @@ pub(super) fn convert_to_exec_statements(
                     convert_to_exec_expression_with_resolver(expr, &loop_resolver, tables)?;
                 // void 型の式は条件式に使用不可
                 super::expression::require_int_type(&exec_cond, tables.functions.return_types())?;
-                let (s, es) = super::analyze_block_for_expression(stat, &loop_resolver, tables)?;
+                let body = super::analyze_block_for_expression(stat, &loop_resolver, tables)?;
                 exec_statements.push(LocatedExecStatement {
-                    statement: ExecStatement::While(
-                        ConditionMode::NonZero,
-                        exec_cond,
-                        Block {
-                            scope: s.build(),
-                            statements: es,
-                        },
-                    ),
+                    statement: ExecStatement::While(ConditionMode::NonZero, exec_cond, body),
                     location: loc.clone(),
                 });
             }
@@ -506,55 +525,34 @@ pub(super) fn convert_to_exec_statements(
                 );
 
                 // Step 3: cond ブロックを解析
-                let (cond_sb, cond_es) =
+                let cond_block =
                     super::analyze_block_for_expression(cond_stmts, &for_resolver, tables)?;
-                let cond_scope = cond_sb.build();
 
                 // 条件ブロックの型チェック: 最後の式が int 型でなければならない
-                let temp_cond_block = Block {
-                    scope: cond_scope,
-                    statements: cond_es,
-                };
-                if infer_block_type(&temp_cond_block, tables.functions.return_types())
-                    != ValueType::Int
+                // （宣言で終わる条件ブロックは void なので、このエラーになる）
+                if infer_block_type(&cond_block, tables.functions.return_types()) != ValueType::Int
                 {
                     return Err(vec![code_parse_error!(
                         loc.start,
                         "semantic error: for condition block must end with an int-typed expression"
                     )]);
                 }
-                let Block {
-                    scope: cond_scope,
-                    statements: cond_es,
-                } = temp_cond_block;
 
                 // Step 4: step ブロックを解析
-                let (step_sb, step_es) =
+                let step_block =
                     super::analyze_block_for_expression(step_stmts, &for_resolver, tables)?;
 
                 // Step 5: body ブロックを解析
-                let (body_sb, body_es) =
+                let body_block =
                     super::analyze_block_for_expression(body_stmts, &for_resolver, tables)?;
 
                 exec_statements.push(LocatedExecStatement {
                     statement: ExecStatement::For(
-                        Block {
-                            scope: init_scope,
-                            statements: init_es,
-                        },
+                        Block::from_ast(init_scope, init_es, init_stmts),
                         ConditionMode::NonZero,
-                        Block {
-                            scope: cond_scope,
-                            statements: cond_es,
-                        },
-                        Block {
-                            scope: step_sb.build(),
-                            statements: step_es,
-                        },
-                        Block {
-                            scope: body_sb.build(),
-                            statements: body_es,
-                        },
+                        cond_block,
+                        step_block,
+                        body_block,
                     ),
                     location: loc.clone(),
                 });
@@ -656,6 +654,19 @@ fn expand_array_initializer(
     let ValueType::Array(_, array_size) = var_type else {
         panic!("internal error: array initializer for a non-array variable");
     };
+    // サイズが constexpr の式（`let: a[N]([...])`）の配列は、パーサではサイズが分からず値の数を検査できない。
+    // サイズの種類によらず、展開する側で値の数がサイズを超えないことを保証する
+    // （サイズがリテラルなら、パーサが同じメッセージで先に検出する）
+    if values.len() > *array_size {
+        return Err(vec![code_parse_error!(
+            statement_location.start,
+            format!(
+                "semantic error: too many initializers for array of size {}: got {}",
+                array_size,
+                values.len()
+            )
+        )]);
+    }
     let mut init_statements = Vec::with_capacity(values.len());
     for (i, value) in values.iter().enumerate() {
         let exec_value = convert_to_exec_expression_with_resolver(value, resolver, tables)?;

@@ -101,7 +101,7 @@ static ::=
 final ::=
     | "final" ":" final_decl ("," final_decl)* ";"
 
-final_decl ::= ident ("[" integer? "]")? ("(" array_init | string_init | expr ")")?
+final_decl ::= ident ("[" expr? "]")? ("(" array_init | string_init | expr ")")?  # [] 内は整数リテラルまたは constexpr の式
 
 constexpr ::=
     | "constexpr" ":" ident "(" expr ")" ("," ident "(" expr ")")* ";"  # 式形式（複数定義可）
@@ -118,7 +118,7 @@ alias_arg ::=
 import ::= "import" ":" import_modifier* ident ";"
 import_modifier ::= "weak" ":" | "export" ":"
 
-let_decl ::= ident ("@" type_spec)? ("[" integer? "]")?  ("(" array_init | string_init | expr ")")?  # @typeは[N]より前に記述
+let_decl ::= ident ("@" type_spec)? ("[" expr? "]")?  ("(" array_init | string_init | expr ")")?  # @typeは[N]より前に記述。[] 内は整数リテラルまたは constexpr の式
 array_init ::= "[" expr ("," expr)* "]"
 string_init ::= string_literal
 
@@ -186,6 +186,9 @@ block ::= "{" stmt* "}"
 #   __putc(x)       - 文字（ASCII）を出力
 #   __geti()        - 整数を入力
 #   __getc()        - 1文字を入力
+#
+# プログラムの制御:
+#   __exit()        - プログラムを直ちに終了（void）
 
 ## 構造体定義
 

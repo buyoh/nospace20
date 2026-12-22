@@ -283,6 +283,33 @@ impl ConstexprEvaluator<'_> {
         }
     }
 
+    /// constexpr の定義の式（式形式・ブロック形式）を評価する
+    ///
+    /// constexpr の定義と、変数の宣言の配列サイズ `[式]` の両方で使う。`namespace` は式を書いた名前空間
+    /// （スコープからの相対）。
+    fn evaluate_definition(
+        &mut self,
+        expr: &LocatedExpression,
+        namespace: &[String],
+    ) -> Result<i64, Vec<CodeParseError>> {
+        match &expr.expression {
+            Expression::Block(stmts) => {
+                // ブロック形式: base/constexpr_eval で評価する。ブロックのローカル変数に無い名前は、
+                // 式形式と同じ探索で引く。
+                // バグ: ブロック形式は評価済みの constexpr の表だけを見ていたため、名前の順で後に評価される
+                // 同じスコープの constexpr（`constexpr: Z(2); constexpr: B { Z * 3; };` の `Z`）を参照できなかった。
+                // 解決策: 未評価の constexpr はここで再帰的に評価する（巡回は `evaluating` で検出する）
+                let mut env = constexpr_eval::ConstexprEnv::new(|name: &str, location: usize| {
+                    self.resolve_name(name, namespace, location)
+                });
+                // 位置の無いエラー（最上位のブロックが値を持たない）には、ブロックの位置を付ける
+                constexpr_eval::eval_constexpr_block(stmts, &mut env)
+                    .map_err(|errors| super::with_default_location(errors, expr.location.start))
+            }
+            _ => self.evaluate_expr(expr, namespace),
+        }
+    }
+
     /// 同じスコープの constexpr を登録名で評価する（評価済みならその値。巡回参照検知付き）
     fn evaluate_by_name(&mut self, name: &str) -> Result<i64, Vec<CodeParseError>> {
         if let Some(&v) = self.resolved.get(name) {
@@ -307,20 +334,7 @@ impl ConstexprEvaluator<'_> {
         }
         let namespace = namespace_of(name);
         self.evaluating.insert(name.to_string());
-        let result = match &expr.expression {
-            Expression::Block(stmts) => {
-                // ブロック形式: base/constexpr_eval で評価する。ブロックのローカル変数に無い名前は、
-                // 式形式と同じ探索で引く。
-                // バグ: ブロック形式は評価済みの constexpr の表だけを見ていたため、名前の順で後に評価される
-                // 同じスコープの constexpr（`constexpr: Z(2); constexpr: B { Z * 3; };` の `Z`）を参照できなかった。
-                // 解決策: 未評価の constexpr はここで再帰的に評価する（巡回は `evaluating` で検出する）
-                let mut env = constexpr_eval::ConstexprEnv::new(|name: &str, location: usize| {
-                    self.resolve_name(name, &namespace, location)
-                });
-                constexpr_eval::eval_constexpr_block(stmts, &mut env)
-            }
-            _ => self.evaluate_expr(expr, &namespace),
-        };
+        let result = self.evaluate_definition(expr, &namespace);
         // 評価に失敗しても「評価中」から外す（別の constexpr から参照されたときに、巡回と誤って報告しない）
         self.evaluating.remove(name);
         let value = result?;
@@ -329,8 +343,23 @@ impl ConstexprEvaluator<'_> {
     }
 }
 
-/// ステートメント列から constexpr 定義を収集して評価し、
-/// 定数テーブル `BTreeMap<String, i64>` を返す。
+/// 変数の宣言の配列サイズの式 `[式]`。宣言したスコープの constexpr と同じ規則で評価する
+pub(super) struct ArraySizeExpr<'e> {
+    /// 変数の登録名（名前空間内ならマングル名）。式の名前を探す名前空間を求めるのに使う
+    pub registered_name: &'e str,
+    pub expr: &'e LocatedExpression,
+}
+
+/// 1 つのスコープのコンパイル時定数の評価結果
+pub(super) struct ConstexprResults {
+    /// constexpr の表（登録名 → 値）
+    pub constants: BTreeMap<String, i64>,
+    /// 配列サイズの式の値（`collect_constexpr_table` に渡した `array_sizes` と同じ順）
+    pub array_sizes: Vec<i64>,
+}
+
+/// ステートメント列から constexpr 定義を収集して評価し、定数テーブルを返す。
+/// 同じ評価器で、変数の宣言の配列サイズの式 `array_sizes` も評価して返す。
 ///
 /// `names` は、同じスコープの constexpr 以外の名前（同じスコープの alias・変数・関数、外側のスコープの宣言）を
 /// 引く手段。同じスコープの変数・関数の登録が済んでから呼ぶ。
@@ -339,13 +368,18 @@ pub(super) fn collect_constexpr_table(
     statements: &[LocatedStatement],
     import_table: &BTreeMap<String, BTreeMap<String, String>>,
     names: &dyn ConstexprNameSource,
-) -> Result<BTreeMap<String, i64>, Vec<CodeParseError>> {
+    array_sizes: &[ArraySizeExpr],
+) -> Result<ConstexprResults, Vec<CodeParseError>> {
     // 全ての constexpr を収集（名前空間内のものをマングル名で含む）
     let mut raw: BTreeMap<String, Box<LocatedExpression>> = BTreeMap::new();
     collect_constexpr_raw(statements, "", &mut raw);
 
-    if raw.is_empty() {
-        return Ok(BTreeMap::new());
+    // NOTE: constexpr が無くても、配列サイズの式（外側のスコープの constexpr を使うもの）は評価する
+    if raw.is_empty() && array_sizes.is_empty() {
+        return Ok(ConstexprResults {
+            constants: BTreeMap::new(),
+            array_sizes: Vec::new(),
+        });
     }
 
     // 各 constexpr を遅延評価
@@ -367,7 +401,23 @@ pub(super) fn collect_constexpr_table(
         return Err(errors);
     }
 
-    Ok(evaluator.resolved)
+    // 配列サイズの式は名前を持たないので、巡回の検知（`evaluating`）には入れない。
+    // 式から参照した constexpr の巡回は、上の評価で検知済み
+    let mut size_values = Vec::with_capacity(array_sizes.len());
+    for size in array_sizes {
+        match evaluator.evaluate_definition(size.expr, &namespace_of(size.registered_name)) {
+            Ok(value) => size_values.push(value),
+            Err(mut errs) => errors.append(&mut errs),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+
+    Ok(ConstexprResults {
+        constants: evaluator.resolved,
+        array_sizes: size_values,
+    })
 }
 
 /// 名前空間を再帰的に探索し、constexpr の生式マップに収集する

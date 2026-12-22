@@ -1,0 +1,16 @@
+# Static arrays sized by constexpr in functions get their own global slots #
+constexpr: N(3);
+func: f() {
+  static: a[N]([0, 0, 0]);
+  static: b(0);
+  a[0] += 1;
+  a[2] += 10;
+  b += 100;
+  __puti(a[0] + a[2] + b); __putc(32);
+}
+func: g() {
+  static: c(5);
+  c += 1;
+  __puti(c); __putc(32);
+}
+func: __main() { f(); g(); f(); g(); }

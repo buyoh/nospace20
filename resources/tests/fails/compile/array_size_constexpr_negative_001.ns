@@ -1,0 +1,5 @@
+# A negative array size written as an expression #
+constexpr: N(2);
+func: __main() {
+  let: a[N - 3];
+}

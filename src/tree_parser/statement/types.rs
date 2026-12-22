@@ -39,7 +39,7 @@ pub enum Statement {
         Box<LocatedExpression>,
         bool,
         bool,
-        Option<i64>,
+        Option<ArraySize>,
         Option<TypeSpec>,
     ), // (name, init_expr, is_static, is_final, array_size, type_annotation)
     /// コンパイル時定数定義: `constexpr: name(expr);`
@@ -97,6 +97,17 @@ pub enum Statement {
     /// フィールドの型は省略可能（省略時は Int）
     StructDeclaration(String, Vec<StructFieldDecl>),
     Invalid(usize), // See, Expression::Invalid
+}
+
+/// 変数の宣言の配列サイズ `[...]`
+///
+/// `PartialEq` は持たない（`LocatedExpression` が持たないため）。テストでは `matches!` で調べる。
+#[derive(Clone, Debug)]
+pub enum ArraySize {
+    /// 整数リテラル、または `[]` で初期化子の値の数から決まったサイズ（パーサで検査済み）
+    Literal(i64),
+    /// コンパイル時定数式。意味解析で、宣言したスコープの constexpr と同じ規則で評価する
+    Constexpr(Box<LocatedExpression>),
 }
 
 /// 構造体フィールド宣言

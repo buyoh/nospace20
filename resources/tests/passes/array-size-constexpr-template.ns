@@ -1,0 +1,10 @@
+# A template constexpr parameter used as an array size #
+func: fill(), alias: constexpr: n {
+  let: buf[n];
+  let: after(77);
+  buf[n - 1] = n;
+  return: buf[n - 1] + after;
+}
+alias: f3(fill, 3);
+alias: f5(fill, 5);
+func: __main() { __puti(f3()); __putc(32); __puti(f5()); }

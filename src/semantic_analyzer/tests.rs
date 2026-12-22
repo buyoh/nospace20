@@ -364,7 +364,7 @@ fn test_success_array_declaration() {
             loc_expr(Expression::Factor(0)),
             false,
             false,
-            Some(3), // array size
+            Some(ArraySize::Literal(3)), // array size
             None,
         ),
         location: SourceLocation::new(20, 30),
@@ -417,7 +417,7 @@ fn test_success_multiple_variables_with_array() {
             loc_expr(Expression::Factor(0)),
             false,
             false,
-            Some(3),
+            Some(ArraySize::Literal(3)),
             None,
         ),
         location: SourceLocation::new(30, 40),
@@ -471,7 +471,7 @@ fn test_success_array_access() {
             loc_expr(Expression::Factor(0)),
             false,
             false,
-            Some(3),
+            Some(ArraySize::Literal(3)),
             None,
         ),
         location: SourceLocation::new(20, 30),
@@ -514,7 +514,7 @@ fn test_success_array_assignment() {
             loc_expr(Expression::Factor(0)),
             false,
             false,
-            Some(3),
+            Some(ArraySize::Literal(3)),
             None,
         ),
         location: SourceLocation::new(20, 30),
@@ -643,7 +643,7 @@ fn test_success_ref_array_element() {
             loc_expr(Expression::Factor(0)),
             false,
             false,
-            Some(3),
+            Some(ArraySize::Literal(3)),
             None,
         ),
         location: SourceLocation::new(20, 30),
@@ -689,7 +689,7 @@ fn test_success_static_array() {
             loc_expr(Expression::Factor(0)),
             true, // static
             false,
-            Some(3),
+            Some(ArraySize::Literal(3)),
             None,
         ),
         location: SourceLocation::new(20, 30),
@@ -742,7 +742,7 @@ fn test_variable_slot_index() {
             loc_expr(Expression::Factor(0)),
             false,
             false,
-            Some(3),
+            Some(ArraySize::Literal(3)),
             None,
         ),
         location: SourceLocation::new(40, 50),
@@ -1615,7 +1615,8 @@ fn evaluate_constexprs_with_stub(
 ) -> Result<BTreeMap<String, i64>, Vec<CodeParseError>> {
     let tokens = crate::parse_to_tokens(&source.to_string()).expect("tokenize failed");
     let tree = crate::parse_to_tree(&tokens).expect("parse failed");
-    constexpr::collect_constexpr_table(&tree, &BTreeMap::new(), names)
+    constexpr::collect_constexpr_table(&tree, &BTreeMap::new(), names, &[])
+        .map(|results| results.constants)
 }
 
 #[test]
