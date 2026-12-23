@@ -1,0 +1,23 @@
+# gcd / lcm / fast modular power / recursion #
+constexpr: MOD(1000000007);
+func: gcd(a, b) { if: b == 0 { return: a; }; return: gcd(b, a % b); }
+func: modpow(b, e, m) {
+  let: r(1);
+  b %= m;
+  while: e > 0 {
+    if: e % 2 == 1 { r = r * b % m; };
+    b = b * b % m;
+    e /= 2;
+  };
+  return: r;
+}
+func: __main() {
+  let: q(__geti());
+  while: q > 0 {
+    let: a(__geti()), b(__geti());
+    __puti(gcd(a, b)); __putc('\s');
+    __puti(a / gcd(a, b) * b); __putc('\s');
+    __puti(modpow(a, b, MOD)); __putc('\n');
+    q -= 1;
+  };
+}

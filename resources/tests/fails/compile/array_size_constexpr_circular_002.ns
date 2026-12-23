@@ -1,0 +1,2 @@
+# Error: an array size uses a cyclic constexpr declared later in the same scope #
+func: __main() { let: a[N]; constexpr: N(N); }

@@ -1,0 +1,36 @@
+# whitespace20 の既定の設定では、初期値のないグローバル変数・static 変数は 0 として読める。
+  先に、ルートのブロックの変数・ブロックを初期化子に持つ static・ローカル変数を持つ関数に
+  値を書き込ませ、それらがグローバル変数・static 変数の領域に重ならないことも確かめる #
+let: g;
+let: ga[3];
+let: gp[4]([5, 6]);
+{ let: t(99); let: u[3]([99, 99, 99]); };
+static: si({ let: w(77); w; });
+
+func: f() {
+    static: s;
+    static: sa[2];
+    return: s + sa[0] + sa[1];
+}
+
+func: b() {
+    {
+        static: bs[2];
+        return: bs[1];
+    };
+}
+
+func: locals() {
+    let: x(88), y[3]([88, 88, 88]);
+    return: x + y[2];
+}
+
+func: __main() {
+    __puti(locals() - 176);
+    __puti(g);
+    __puti(ga[0] + ga[1] + ga[2]);
+    __puti(gp[2] + gp[3]);
+    __puti(f());
+    __puti(b());
+    __puti(si - 77);
+}

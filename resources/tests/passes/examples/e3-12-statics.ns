@@ -1,0 +1,21 @@
+# statics, nested functions, block expressions, if-expressions, hoisting #
+let: total(base * 2);
+static: base(21);
+func: counter() {
+  static: c(0);
+  c += 1;
+  return: c;
+}
+func: __main() {
+  func: twice(x) { return: x * 2; }
+  __puti(total); __putc('\n');
+  counter(); counter();
+  __puti(counter()); __putc('\n');
+  __puti(twice({ let: a(3), b(4); a * b; })); __putc('\n');
+  __puti(if: total > 40 { 1; } else: { 0; } + 10); __putc('\n');
+  let: s[]("ok\n");
+  let: p(&s);
+  while: *p { __putc(*p); p += 1; };
+  __puti(later(5)); __putc('\n');
+}
+func: later(x) { return: x * x - 1; }

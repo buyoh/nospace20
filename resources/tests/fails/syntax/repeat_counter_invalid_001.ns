@@ -1,0 +1,2 @@
+# Error: the first element of a 3-part repeat is not a counter declaration #
+func: __main() { repeat: 3, 4, __puti(1); }

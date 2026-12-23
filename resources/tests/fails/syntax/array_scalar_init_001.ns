@@ -1,0 +1,2 @@
+# Error: an array initialized with a scalar value #
+func: __main() { let: a[3](0); }

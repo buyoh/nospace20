@@ -1,0 +1,14 @@
+# 0/1 knapsack, 1-D DP #
+let: dp[10001];
+func: max(a, b) { if: a > b { return: a; } else: { return: b; }; }
+func: __main() {
+  let: n(__geti()), w(__geti());
+  repeat: j(0), w + 1, dp[j] = 0;
+  repeat: i(0), n, {
+    let: wi(__geti()), vi(__geti());
+    for: { let: j(w); } { j >= wi; } { j -= 1; } {
+      dp[j] = max(dp[j], dp[j - wi] + vi);
+    };
+  };
+  __puti(dp[w]); __putc('\n');
+}

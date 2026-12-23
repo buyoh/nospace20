@@ -21,6 +21,8 @@ PATCH
 - Compiler: 引数付きの `__main` は意味解析エラーになる (`function '__main' cannot have arguments`。以前は実行時に stack underflow になった)。エラー位置は宣言を指す。テンプレートのインスタンス (`alias: __main(...)`) で作られた `__main` も同様
 - Spec: docs/spec.md を修正: `||` は左辺の値ではなく 1 を返す、配列も `final` にできる、文字列初期化子の例がコンパイルできるようにした、エスケープ表に `\"` を追加
 - Spec: 二項演算子の左から右への評価順、エントリポイント `__main` の規則、`final:` に初期値が必須であることを docs/spec.md に記載
+- Spec: 本リポジトリの処理系の、入力の終わりと未初期化の値の挙動を記載 (docs/spec.md の Appendix と docs/spec-whitespace.md): whitespace20 では入力の終わりで `__getc()` は 0 を返し `__geti()` は実行時エラーになる、初期値のないグローバル変数・static 変数は既定のヒープの設定で 0 として読める (`--strict-heap` / `--randomize-heap` では成り立たず、ローカル変数・ブロックの変数・`__alloc` の領域は対象外)
+- Tools: セルフホスティングコンパイラのプロトタイプ nsc (tools/selfhost。nospace20 のサブセットで書いた nospace20 → Whitespace コンパイラ) と、ブートストラップ・E2E・差分ファジングのスクリプトを追加。nsc は `__exit()` と配列長の constexpr に対応し、自身でも使う
 
 ## 5.0.0
 

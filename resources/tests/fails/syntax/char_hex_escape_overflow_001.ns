@@ -1,0 +1,2 @@
+# Error: a \x escape in a character literal exceeding 64 bits #
+func: __main() { __puti('\x12345678901234567'); }

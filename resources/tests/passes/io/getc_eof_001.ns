@@ -1,0 +1,8 @@
+# whitespace20 では、入力の終わりで __getc() は 0 を返す（読み続けても 0） #
+func: __main() {
+    __puti(__getc());
+    __putc(32);
+    __puti(__getc());
+    __putc(32);
+    __puti(__getc());
+}

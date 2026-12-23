@@ -1,0 +1,2 @@
+# Error: a decimal integer literal exceeding 64 bits #
+func: __main() { __puti(9223372036854775808); }

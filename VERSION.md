@@ -21,6 +21,8 @@ PATCH
 - Compiler: A `__main` with arguments is a semantic error (`function '__main' cannot have arguments`; previously it failed at run time with a stack underflow). The error points to the declaration, including a `__main` created by a template instantiation (`alias: __main(...)`)
 - Spec: Fix docs/spec.md: `||` returns 1 (not the value of its left operand), arrays can be `final`, the string initializer example compiles, and the escape table lists `\"`
 - Spec: Describe the left-to-right evaluation order of binary operators, the rules for the entry point `__main`, and that `final:` requires an initial value
+- Spec: Describe how this repository's toolchain behaves at the end of input and for uninitialized values (docs/spec.md Appendix and docs/spec-whitespace.md): on whitespace20, `__getc()` returns 0 and `__geti()` is a runtime error at the end of input, and global and static variables without an initial value read as 0 in the default heap mode (not with `--strict-heap` / `--randomize-heap`, and not for local variables, block variables or `__alloc` memory)
+- Tools: Add the self-hosting compiler prototype nsc (tools/selfhost; a nospace20 to Whitespace compiler written in a subset of nospace20) with its bootstrap, E2E and differential fuzzing scripts. nsc supports `__exit()` and constexpr array sizes and uses them itself
 
 ## 5.0.0
 

@@ -1,0 +1,14 @@
+# deep recursion (frames live on the heap) #
+func: sum(n) {
+  if: n == 0 { return: 0; };
+  return: n + sum(n - 1);
+}
+func: ack(m, n) {
+  if: m == 0 { return: n + 1; };
+  if: n == 0 { return: ack(m - 1, 1); };
+  return: ack(m - 1, ack(m, n - 1));
+}
+func: __main() {
+  __puti(sum(5000)); __putc('\n');
+  __puti(ack(2, 3)); __putc('\n');
+}

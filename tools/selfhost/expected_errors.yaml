@@ -1,0 +1,59 @@
+# resources/tests のうち、nsc のエラー番号まで照合するテスト（e2e.py が読む）
+#
+#   path : resources/tests からの相対パス（拡張子なし。test-manifest.yaml にあるテストに限る）
+#   error: nsc が出力するべきエラー番号（README.md の「エラー番号」）
+#
+# 他の compile_error / syntax_error のテストは「何かのエラー番号が出ること」だけを確かめる。
+# ここに書いたテストは、サブセット外の機能を含んでも SKIP にしない（struct で 32 を確かめるため）。
+# 5（容量）と 99（内部エラー）以外のすべてのエラー番号を、最低 1 件含める。
+
+# 字句解析
+- {path: fails/syntax/invalid_token_001, error: 1}
+- {path: fails/syntax/hex_invalid_001, error: 2}
+- {path: fails/syntax/integer_literal_overflow_001, error: 2}
+- {path: fails/syntax/char_invalid_escape_001, error: 3}
+- {path: fails/syntax/char_empty_001, error: 3}
+- {path: fails/syntax/char_hex_escape_overflow_001, error: 3}
+- {path: fails/syntax/string_unclosed_001, error: 4}
+
+# 構文解析
+- {path: fails/syntax/unexpected_factor_001, error: 10}
+- {path: fails/syntax/unclosed_paren_001, error: 11}
+- {path: fails/syntax/decl_name_not_identifier_001, error: 12}
+- {path: fails/syntax/array_size_omitted_no_init_001, error: 13}
+- {path: fails/syntax/final_no_init_001, error: 14}
+- {path: fails/syntax/array_scalar_init_001, error: 15}
+- {path: fails/syntax/extra_closing_braces_001, error: 16}
+- {path: fails/syntax/repeat_counter_invalid_001, error: 17}
+
+# 配列サイズ（スコープのホイスティングの時点で検査する）
+- {path: fails/syntax/array_size_zero_001, error: 13}
+- {path: fails/compile/array_size_constexpr_zero_001, error: 13}
+- {path: fails/compile/array_size_constexpr_negative_001, error: 13}
+- {path: fails/compile/array_size_constexpr_zero_global_001, error: 13}
+- {path: fails/syntax/array_init_overflow_001, error: 33}
+- {path: fails/compile/array_size_constexpr_too_many_001, error: 33}
+- {path: fails/compile/array_size_not_constant_001, error: 35}
+- {path: fails/compile/array_size_constexpr_circular_002, error: 36}
+- {path: fails/compile/array_size_div_zero_001, error: 37}
+
+# 意味検査
+- {path: fails/compile/scope_undefined_001, error: 21}
+- {path: fails/compile/scope_duplicate_001, error: 22}
+- {path: fails/compile/void_func_assign_001, error: 23}
+- {path: fails/compile/exit_as_value_001, error: 23}
+- {path: fails/compile/assign_non_place_binary_001, error: 24}
+- {path: fails/compile/break_outside_loop_func_001, error: 25}
+- {path: fails/compile/return_outside_func_001, error: 26}
+- {path: fails/compile/void_func_mixed_return_001, error: 27}
+- {path: fails/compile/name_kind_call_var_001, error: 28}
+- {path: fails/compile/func_arg_too_few_001, error: 29}
+- {path: fails/compile/exit_args_001, error: 29}
+- {path: fails/compile/no_main_001, error: 30}
+- {path: fails/compile/func_in_block_nonstatic_access_001, error: 31}
+- {path: passes/struct-basic, error: 32}
+- {path: fails/compile/var_final_reassign_001, error: 34}
+- {path: fails/compile/constexpr_non_const_var_001, error: 35}
+- {path: fails/compile/constexpr_circular_001, error: 36}
+- {path: fails/compile/constexpr_div_zero_001, error: 37}
+- {path: fails/compile/for_in_global_001, error: 38}

@@ -421,6 +421,23 @@ fn test_input_number_to_trace_addr_with_debug_ext() {
     assert!(vm.heap().get(&-10).is_none());
 }
 
+/// InputChar: Buffered の stdin が入力の終わりに達したら 0 を格納する（spec-whitespace.md「処理系定義の挙動」）
+#[test]
+fn test_buffered_stdin_input_char_eof_stores_zero() {
+    let mut vm = WhitespaceVM::from_instructions(vec![
+        Instruction::Push(WsNumber(10)),
+        Instruction::InputChar,
+        Instruction::Push(WsNumber(11)),
+        Instruction::InputChar,
+        Instruction::Exit,
+    ])
+    .unwrap()
+    .with_stdin(Box::new(std::io::Cursor::new(b"A".to_vec())));
+    assert_eq!(vm.run(100), StepResult::Complete);
+    assert_eq!(*vm.heap().get(&10).unwrap(), 65);
+    assert_eq!(*vm.heap().get(&11).unwrap(), 0);
+}
+
 /// debug 拡張ありで -11 に InputChar し、EOF（入力値 0）だと AssertionFailed(0)
 #[test]
 fn test_input_char_eof_to_assert_addr_with_debug_ext() {

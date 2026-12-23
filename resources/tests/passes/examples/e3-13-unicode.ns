@@ -1,0 +1,6 @@
+# non-ASCII literals are Unicode code points; full-width / NBSP spaces are ignored #
+func: __main()　{
+  let: s[]("あいう");
+  __puti(s[1]); __putc(10); __puti('漢'); __putc(10);
+  repeat: i(0), 3, __putc(s[i]); __putc(10);
+}

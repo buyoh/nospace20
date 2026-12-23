@@ -1,0 +1,14 @@
+# count primes <= N (sieve of Eratosthenes, global array) #
+let: comp[200001];
+func: __main() {
+  let: n(__geti()), cnt(0);
+  repeat: i(0), n + 1, comp[i] = 0;
+  repeat: i(2), n + 1, {
+    if: !comp[i] {
+      cnt += 1;
+      for: { let: j(i * i); } { j <= n; } { j += i; } { comp[j] = 1; };
+    };
+  };
+  __puti(cnt);
+  __putc('\n');
+}

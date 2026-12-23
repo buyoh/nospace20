@@ -1,0 +1,10 @@
+# INT_MIN / INT_MAX constants (regression: INT_MIN push was encoded as 0) #
+constexpr: MIN(-9223372036854775807 - 1), MAX(9223372036854775807);
+func: __main() {
+  __puti(MIN); __putc(10);
+  __puti(MAX); __putc(10);
+  __puti(MIN == 0); __puti(MIN < 0); __puti(MAX + 1 == MIN); __putc(10);
+  let: best(MIN + 1);
+  repeat: i(0), 5, { let: v(__geti()); if: v > best { best = v; }; };
+  __puti(best); __putc(10);
+}

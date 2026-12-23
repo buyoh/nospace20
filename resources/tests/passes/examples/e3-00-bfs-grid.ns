@@ -1,0 +1,33 @@
+# BFS on a grid read with getc: shortest path from S to G, walls are marked with a sharp sign #
+let: grid[10000], dist[10000], que[10000];
+func: read_char() {
+  let: c(__getc());
+  while: c == 10 || c == 13 { c = __getc(); };
+  return: c;
+}
+func: __main() {
+  let: h(__geti()), w(__geti()), s(-1), g(-1), qh(0), qt(0);
+  let: dy[]([-1, 1, 0, 0]), dx[]([0, 0, -1, 1]);
+  repeat: i(0), h * w, {
+    grid[i] = read_char();
+    dist[i] = -1;
+    if: grid[i] == 'S' { s = i; };
+    if: grid[i] == 'G' { g = i; };
+  };
+  dist[s] = 0; que[qt] = s; qt += 1;
+  while: qh < qt {
+    let: v(que[qh]);
+    qh += 1;
+    repeat: d(0), 4, {
+      let: y(v / w + dy[d]), x(v % w + dx[d]);
+      if: y >= 0 && y < h && x >= 0 && x < w {
+        let: u(y * w + x);
+        if: grid[u] != '#' && dist[u] < 0 {
+          dist[u] = dist[v] + 1;
+          que[qt] = u; qt += 1;
+        };
+      };
+    };
+  };
+  __puti(dist[g]); __putc('\n');
+}

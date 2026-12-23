@@ -1,0 +1,10 @@
+# whitespace20 の既定の設定では、ルートの namespace の初期値のない変数も 0 として読める #
+namespace: N {
+    let: x;
+    let: arr[2];
+}
+
+func: __main() {
+    __puti(N$x);
+    __puti(N$arr[1]);
+}

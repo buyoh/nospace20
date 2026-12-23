@@ -1,0 +1,5 @@
+{
+  "type": "success_io",
+  "stdin": "hello whitespace world\nnospace is fun\n",
+  "stdout": "olleh ecapsetihw dlrow\necapson si nuf\n6\n"
+}

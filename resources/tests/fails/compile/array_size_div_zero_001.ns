@@ -1,0 +1,2 @@
+# Error: division by zero in an array size expression #
+func: __main() { let: a[1 / 0]; }

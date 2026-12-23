@@ -1,0 +1,2 @@
+# Error: the name in a variable declaration is not an identifier #
+func: __main() { let: 1; }

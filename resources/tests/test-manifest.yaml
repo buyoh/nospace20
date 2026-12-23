@@ -3142,6 +3142,26 @@ tests:
     path: array_size_constexpr_circular_001
     comment: "Error: a circular constexpr used as an array size"
 
+  - name: test_compile_error_array_size_constexpr_zero_global_001
+    type: compile_error
+    path: array_size_constexpr_zero_global_001
+    comment: "Error: a global array sized by a constexpr of 0"
+
+  - name: test_compile_error_array_size_constexpr_circular_002
+    type: compile_error
+    path: array_size_constexpr_circular_002
+    comment: "Error: an array size uses a cyclic constexpr declared later in the same scope"
+
+  - name: test_compile_error_constexpr_div_zero_001
+    type: compile_error
+    path: constexpr_div_zero_001
+    comment: "Error: division by zero in a constexpr expression"
+
+  - name: test_compile_error_array_size_div_zero_001
+    type: compile_error
+    path: array_size_div_zero_001
+    comment: "Error: division by zero in an array size expression"
+
   # ========================================
   # Blocks ending with a declaration are void
   # ========================================
@@ -3229,3 +3249,137 @@ tests:
     type: compile_error
     path: block_ends_with_template_instance_001
     comment: "Error: a block ending with a template instantiation is void"
+
+  # ========================================
+  # whitespace20 の処理系の挙動: 入力の終わり・未初期化の値 (spec.md Appendix)
+  # ========================================
+  - name: test_io_getc_eof_001
+    type: success_io
+    path: io/getc_eof_001
+    comment: "whitespace20: __getc() returns 0 at the end of input (wsc reports an error)"
+    exclude_targets: [whitespace]
+
+  - name: test_ok_global_static_zero_init_001
+    type: success_io
+    path: variables/global_static_zero_init_001
+    comment: "whitespace20 default heap: uninitialized global and static variables read as 0"
+    exclude_targets: [whitespace, whitespace-self-strict, whitespace-self-randomize]
+
+  - name: test_ok_global_static_zero_init_namespace_001
+    type: success_io
+    path: variables/global_static_zero_init_namespace_001
+    comment: "whitespace20 default heap: uninitialized variables of a root namespace read as 0"
+    exclude_targets: [whitespace, whitespace-self-strict, whitespace-self-randomize]
+
+  # ========================================
+  # Syntax errors: literals / declarations / repeat
+  # ========================================
+  - name: test_syntax_error_integer_literal_overflow_001
+    type: syntax_error
+    path: integer_literal_overflow_001
+    comment: "Error: a decimal integer literal exceeding 64 bits"
+
+  - name: test_syntax_error_char_hex_escape_overflow_001
+    type: syntax_error
+    path: char_hex_escape_overflow_001
+    comment: "Error: a \\x escape in a character literal exceeding 64 bits"
+
+  - name: test_syntax_error_decl_name_not_identifier_001
+    type: syntax_error
+    path: decl_name_not_identifier_001
+    comment: "Error: the name in a variable declaration is not an identifier"
+
+  - name: test_syntax_error_array_scalar_init_001
+    type: syntax_error
+    path: array_scalar_init_001
+    comment: "Error: an array initialized with a scalar value"
+
+  - name: test_syntax_error_repeat_counter_invalid_001
+    type: syntax_error
+    path: repeat_counter_invalid_001
+    comment: "Error: the first element of a 3-part repeat is not a counter declaration"
+
+  # ========================================
+  # Examples moved from the self-hosting compiler's tests (tools/selfhost)
+  # ========================================
+  - name: test_example_bfs_grid
+    type: success_io
+    path: examples/e3-00-bfs-grid
+    comment: ""
+
+  - name: test_example_constexpr_size
+    type: success_io
+    path: examples/e3-01-constexpr-size
+    comment: ""
+
+  - name: test_example_deep_recursion
+    type: success_io
+    path: examples/e3-02-deep-recursion
+    comment: ""
+
+  - name: test_example_exit
+    type: success_io
+    path: examples/e3-03-exit
+    comment: ""
+
+  - name: test_example_fenwick
+    type: success_io
+    path: examples/e3-04-fenwick
+    comment: ""
+
+  - name: test_example_int_min_const
+    type: success_io
+    path: examples/e3-05-int-min-const
+    comment: ""
+    exclude_targets: [whitespace]  # wsc uses big integers, so 64-bit wrapping differs
+
+  - name: test_example_knapsack
+    type: success_io
+    path: examples/e3-06-knapsack
+    comment: ""
+
+  - name: test_example_lis
+    type: success_io
+    path: examples/e3-07-lis
+    comment: ""
+    std_ext: ["alloc"]
+    exclude_targets: [whitespace]
+
+  - name: test_example_mergesort
+    type: success_io
+    path: examples/e3-08-mergesort
+    comment: ""
+    std_ext: ["alloc"]
+    exclude_targets: [whitespace]
+
+  - name: test_example_modpow
+    type: success_io
+    path: examples/e3-09-modpow
+    comment: ""
+
+  - name: test_example_sieve
+    type: success_io
+    path: examples/e3-10-sieve
+    comment: ""
+
+  - name: test_example_static_order
+    type: success_io
+    path: examples/e3-11-static-order
+    comment: ""
+
+  - name: test_example_statics
+    type: success_io
+    path: examples/e3-12-statics
+    comment: ""
+
+  - name: test_example_unicode
+    type: success_io
+    path: examples/e3-13-unicode
+    comment: ""
+    exclude_targets: [whitespace]  # wsc cannot print characters above 255
+
+  - name: test_example_words
+    type: success_io
+    path: examples/e3-14-words
+    comment: ""
+    exclude_targets: [whitespace]  # relies on __getc() returning 0 at the end of input (whitespace20)

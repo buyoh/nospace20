@@ -1,0 +1,4 @@
+# Error: a global array sized by a constexpr of 0 #
+constexpr: N(0);
+let: a[N];
+func: __main() { }

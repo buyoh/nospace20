@@ -1,0 +1,1869 @@
+# ====================================================================== #
+#  nsc : nospace20 (subset) -> Whitespace self-hosting compiler           #
+#                                                                        #
+#  stdin  : nospace20 source                                             #
+#  stdout : Whitespace code (only Space / Tab / LF), or an error number   #
+#                                                                        #
+#  Pipeline : read_src -> lex -> parse (AST) -> compile -> write_out      #
+#  See tools/selfhost/README.md for the subset and the error numbers.    #
+# ====================================================================== #
+
+# ---------------------------------------------------------------------- #
+#  constants                                                             #
+# ---------------------------------------------------------------------- #
+
+# token kinds (single-char punctuations use their ASCII code) #
+constexpr: T_EOF(0), T_NUM(1), T_IDENT(2), T_STR(3);
+constexpr: K_LET(10), K_FUNC(11), K_IF(12), K_ELSE(13), K_WHILE(14), K_FOR(15),
+           K_REPEAT(16), K_RETURN(17), K_BREAK(18), K_CONTINUE(19), K_STATIC(20),
+           K_CONSTEXPR(21), K_ALIAS(22), K_FINAL(23), K_NAMESPACE(24),
+           K_IMPORT(25), K_WEAK(26), K_EXPORT(27), K_STRUCT(28);
+constexpr: NUM_KEYWORDS(19);
+constexpr: T_EQ2(300), T_NE(301), T_LE(302), T_GE(303), T_ADDEQ(304),
+           T_SUBEQ(305), T_MULEQ(306), T_DIVEQ(307), T_MODEQ(308),
+           T_ANDAND(309), T_OROR(310);
+
+# builtin name ids (interned right after the keywords) #
+constexpr: B_PUTI(19), B_PUTC(20), B_GETI(21), B_GETC(22), B_ALLOC(23),
+           B_FREE(24), B_TRACE(25), B_ASSERT(26), B_ASSERT_NOT(27),
+           B_CLOG(28), B_EXIT(29), B_MAIN(30);
+
+# AST node kinds. node = nd[n .. n+5] = kind, a, b, c, d, next #
+constexpr: NODE_SIZE(6);
+constexpr: N_NUM(1), N_VAR(2), N_CALL(3), N_UN(4), N_BIN(5), N_ASSIGN(6),
+           N_IF(7), N_BLOCK(8), N_EXPR(9), N_LET(10), N_FUNC(11), N_RET(12),
+           N_BREAK(13), N_CONT(14), N_WHILE(15), N_FOR(16), N_CONST(17);
+# unary operators #
+constexpr: U_NEG(1), U_NOT(2), U_REF(3), U_DEREF(4);
+# declaration flags (N_LET.d) #
+constexpr: F_LET(0), F_STATIC(1), F_FINAL(2);
+
+# symbol kinds #
+constexpr: S_LOCAL(1), S_GLOBAL(2), S_FUNC(3), S_CONST(4);
+
+# instruction opcodes #
+constexpr: O_PUSH(1), O_DUP(2), O_SWAP(3), O_POP(4), O_COPY(5), O_SLIDE(6),
+           O_ADD(7), O_SUB(8), O_MUL(9), O_DIV(10), O_MOD(11), O_STORE(12),
+           O_LOAD(13), O_LABEL(14), O_CALL(15), O_JMP(16), O_JZ(17), O_JN(18),
+           O_RET(19), O_END(20), O_OUTC(21), O_OUTN(22), O_INC(23), O_INN(24);
+
+# runtime memory map of generated programs #
+constexpr: R_FP(1), R_SP(2), R_HP(3), R_TMP(4), GLOBAL_BASE(16);
+constexpr: HEAP_BASE(4294967296);
+
+# error numbers #
+constexpr: E_CHAR(1), E_NUMLIT(2), E_CHARLIT(3), E_STRLIT(4), E_LIMIT(5),
+           E_SYNTAX(10), E_EXPECT(11), E_IDENT(12), E_ARRSIZE(13),
+           E_FINALINIT(14), E_ARRINIT(15), E_STRAY(16), E_REPEAT(17),
+           E_UNDEF(21), E_DUP(22), E_VOID(23), E_LVALUE(24), E_LOOP(25),
+           E_RETCTX(26), E_RETTYPE(27), E_NOTFUNC(28), E_ARGC(29),
+           E_NOMAIN(30), E_OUTER(31), E_UNSUPPORTED(32), E_ARRLEN(33),
+           E_FINAL(34), E_CONSTEXPR(35), E_CONSTCYCLE(36), E_CONSTDIV(37),
+           E_LOOPCTX(38), E_INTERNAL(99);
+constexpr: INT_MAX(9223372036854775807);
+
+# capacities #
+constexpr: MAX_SRC(1000000), MAX_TOK(300000), MAX_NAMECH(300000),
+           MAX_NAMES(20000), HTAB_SIZE(32768), MAX_STR(300000),
+           MAX_ND(3000000), MAX_INS(2000000), MAX_SYM(40000),
+           MAX_SCOPE(4000), MAX_LOOP(4000), MAX_SINIT(10000);
+
+# ---------------------------------------------------------------------- #
+#  global state                                                          #
+# ---------------------------------------------------------------------- #
+
+let: src[MAX_SRC], srclen(0);
+
+let: tk_k[MAX_TOK], tk_v[MAX_TOK], tk_n(0);
+
+let: names[MAX_NAMECH], names_len(0);
+let: nm_start[MAX_NAMES], nm_len[MAX_NAMES], nm_top[MAX_NAMES], nm_cnt(0);
+let: htab[HTAB_SIZE];
+
+# string literal pool: strpool[p] = length, strpool[p+1..] = chars #
+let: strpool[MAX_STR], strpool_len(0);
+
+let: nd[MAX_ND], nd_n(6);
+
+let: pos(0);
+let: root(0);
+
+let: ins_op[MAX_INS], ins_arg[MAX_INS], ins_n(0);
+let: nlabel(0);
+
+let: sym_name[MAX_SYM], sym_kind[MAX_SYM], sym_a[MAX_SYM], sym_b[MAX_SYM],
+     sym_c[MAX_SYM], sym_owner[MAX_SYM], sym_prev[MAX_SYM], sym_n(0);
+let: scope_stk[MAX_SCOPE], scope_sp(0);
+
+let: loop_brk[MAX_LOOP], loop_cont[MAX_LOOP], loop_dep[MAX_LOOP], loop_sp(0);
+let: loop_base(0);
+
+let: sinit[MAX_SINIT], sinit_key[MAX_SINIT], sinit_n(0);
+
+# code generation context #
+let: depth(0);
+let: cur_owner(0);
+let: owner_cnt(0);
+let: frame_next(0);
+let: cur_ret(-1);
+let: nglobals(0);
+
+let: initnames[]("let,func,if,else,while,for,repeat,return,break,continue,static,constexpr,alias,final,namespace,import,weak,export,struct,__puti,__putc,__geti,__getc,__alloc,__free,__trace,__assert,__assert_not,__clog,__exit,__main,");
+
+# ---------------------------------------------------------------------- #
+#  utilities                                                             #
+# ---------------------------------------------------------------------- #
+
+# prints the error number and stops. the output is the number only, because
+  the Whitespace code is written after every phase has succeeded.
+  it never returns; "return: 0;" only lets int functions write
+  "return: fail(X);" #
+func: fail(code) {
+  __puti(code);
+  __exit();
+  return: 0;
+}
+
+func: is_digit(c) { return: c >= '0' && c <= '9'; }
+
+func: is_ident_start(c) {
+  return: (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+}
+
+func: is_ident_char(c) { return: is_ident_start(c) || is_digit(c); }
+
+func: hexval(c) {
+  if: c >= '0' && c <= '9' { return: c - '0'; };
+  if: c >= 'a' && c <= 'f' { return: c - 'a' + 10; };
+  if: c >= 'A' && c <= 'F' { return: c - 'A' + 10; };
+  return: -1;
+}
+
+# ---------------------------------------------------------------------- #
+#  name interning                                                        #
+# ---------------------------------------------------------------------- #
+
+# p: address of the first char, len: number of chars. returns name id #
+func: intern(p, len) {
+  let: h(0), k(0), slot, id, st, ok;
+  while: k < len {
+    h = (h * 31 + *(p + k)) % 1000003;
+    k += 1;
+  };
+  slot = h % HTAB_SIZE;
+  while: 1 {
+    id = htab[slot] - 1;
+    if: id < 0 {
+      if: nm_cnt >= MAX_NAMES - 1 || names_len + len >= MAX_NAMECH { fail(E_LIMIT); };
+      id = nm_cnt;
+      nm_cnt += 1;
+      nm_start[id] = names_len;
+      nm_len[id] = len;
+      nm_top[id] = -1;
+      k = 0;
+      while: k < len {
+        names[names_len] = *(p + k);
+        names_len += 1;
+        k += 1;
+      };
+      htab[slot] = id + 1;
+      return: id;
+    };
+    if: nm_len[id] == len {
+      st = nm_start[id];
+      ok = 1;
+      k = 0;
+      while: k < len && ok {
+        if: names[st + k] != *(p + k) { ok = 0; };
+        k += 1;
+      };
+      if: ok { return: id; };
+    };
+    slot = (slot + 1) % HTAB_SIZE;
+  };
+  return: 0;
+}
+
+func: init_names() {
+  let: i(0), st(0);
+  while: i < HTAB_SIZE {
+    htab[i] = 0;
+    i += 1;
+  };
+  i = 0;
+  while: initnames[i] != 0 {
+    if: initnames[i] == ',' {
+      intern(&initnames + st, i - st);
+      st = i + 1;
+    };
+    i += 1;
+  };
+}
+
+# ---------------------------------------------------------------------- #
+#  source reader / lexer                                                 #
+# ---------------------------------------------------------------------- #
+
+# same set as Rust char::is_whitespace (used by the reference tokenizer) #
+func: is_ws(c) {
+  return: (c >= 9 && c <= 13) || c == 32 || c == 0x85 || c == 0xA0 || c == 0x1680 ||
+          (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F ||
+          c == 0x205F || c == 0x3000;
+}
+
+# reads one UTF-8 encoded code point from stdin. 0 at EOF #
+func: read_cp() {
+  let: c(__getc()), n(0), d;
+  if: c < 0x80 { return: c; };
+  if: c >= 0xC0 && c < 0xE0 { n = 1; c -= 0xC0; };
+  if: c >= 0xE0 && c < 0xF0 { n = 2; c -= 0xE0; };
+  if: c >= 0xF0 && c < 0xF8 { n = 3; c -= 0xF0; };
+  if: n == 0 { fail(E_CHAR); };
+  while: n > 0 {
+    d = __getc();
+    if: d < 0x80 || d >= 0xC0 { fail(E_CHAR); };
+    c = c * 64 + (d - 0x80);
+    n -= 1;
+  };
+  return: c;
+}
+
+# reads stdin as code points, dropping every whitespace (they are insignificant) #
+func: read_src() {
+  let: c(read_cp());
+  while: c > 0 {
+    if: is_ws(c) == 0 {
+      if: srclen >= MAX_SRC - 4 { fail(E_LIMIT); };
+      src[srclen] = c;
+      srclen += 1;
+    };
+    c = read_cp();
+  };
+  src[srclen] = 0;
+  src[srclen + 1] = 0;
+  src[srclen + 2] = 0;
+}
+
+func: add_tok(k, v) {
+  if: tk_n >= MAX_TOK - 1 { fail(E_LIMIT); };
+  tk_k[tk_n] = k;
+  tk_v[tk_n] = v;
+  tk_n += 1;
+}
+
+# escape sequence starting at src[i] (just after the backslash).
+  stores the value to *out and returns the next index #
+func: lex_escape(i, out) {
+  let: c(src[i]), v(0), st;
+  if: c == 'n' { *out = 10; return: i + 1; };
+  if: c == 'r' { *out = 13; return: i + 1; };
+  if: c == 't' { *out = 9; return: i + 1; };
+  if: c == 's' { *out = 32; return: i + 1; };
+  if: c == '\\' { *out = 92; return: i + 1; };
+  if: c == '"' { *out = 34; return: i + 1; };
+  if: c == '\'' { *out = 39; return: i + 1; };
+  if: c == 'x' {
+    i += 1;
+    st = i;
+    while: hexval(src[i]) >= 0 {
+      if: v > (INT_MAX - hexval(src[i])) / 16 { fail(E_CHARLIT); };
+      v = v * 16 + hexval(src[i]);
+      i += 1;
+    };
+    if: i - st < 2 { fail(E_CHARLIT); };
+    *out = v;
+    return: i;
+  };
+  return: fail(E_CHARLIT);
+}
+
+# two-char operator token for (c, next) or 0 #
+func: two_char_tok(c, d) {
+  if: d == '=' {
+    if: c == '=' { return: T_EQ2; };
+    if: c == '!' { return: T_NE; };
+    if: c == '<' { return: T_LE; };
+    if: c == '>' { return: T_GE; };
+    if: c == '+' { return: T_ADDEQ; };
+    if: c == '-' { return: T_SUBEQ; };
+    if: c == '*' { return: T_MULEQ; };
+    if: c == '/' { return: T_DIVEQ; };
+    if: c == '%' { return: T_MODEQ; };
+  };
+  if: c == '&' && d == '&' { return: T_ANDAND; };
+  if: c == '|' && d == '|' { return: T_OROR; };
+  return: 0;
+}
+
+func: is_single_tok(c) {
+  return: c == '+' || c == '-' || c == '*' || c == '/' || c == '%' ||
+          c == '!' || c == '=' || c == '<' || c == '>' || c == '&' ||
+          c == '(' || c == ')' || c == '[' || c == ']' || c == '{' ||
+          c == '}' || c == ';' || c == ':' || c == ',' || c == '$' ||
+          c == '@' || c == '.';
+}
+
+func: lex() {
+  let: i(0), c, st, v, id, t, cell, p, cnt;
+  while: i < srclen {
+    c = src[i];
+    if: c == '#' {
+      i += 1;
+      while: i < srclen && src[i] != '#' { i += 1; };
+      i += 1;
+      continue:;
+    };
+    if: is_digit(c) {
+      v = 0;
+      if: c == '0' && (src[i + 1] == 'x' || src[i + 1] == 'X') {
+        i += 2;
+        st = i;
+        while: hexval(src[i]) >= 0 {
+          if: v > (INT_MAX - hexval(src[i])) / 16 { fail(E_NUMLIT); };
+          v = v * 16 + hexval(src[i]);
+          i += 1;
+        };
+        if: i == st { fail(E_NUMLIT); };
+      } else: {
+        while: is_digit(src[i]) {
+          if: v > (INT_MAX - (src[i] - '0')) / 10 { fail(E_NUMLIT); };
+          v = v * 10 + (src[i] - '0');
+          i += 1;
+        };
+      };
+      add_tok(T_NUM, v);
+      continue:;
+    };
+    if: is_ident_start(c) {
+      st = i;
+      while: is_ident_char(src[i]) { i += 1; };
+      id = intern(&src + st, i - st);
+      if: id < NUM_KEYWORDS && src[i] == ':' {
+        i += 1;
+        add_tok(K_LET + id, 0);
+      } else: {
+        add_tok(T_IDENT, id);
+      };
+      continue:;
+    };
+    if: c == '\'' {
+      i += 1;
+      if: src[i] == '\'' || src[i] == 0 { fail(E_CHARLIT); };
+      if: src[i] == '\\' {
+        i = lex_escape(i + 1, &cell);
+        v = cell;
+      } else: {
+        v = src[i];
+        i += 1;
+      };
+      if: src[i] != '\'' { fail(E_CHARLIT); };
+      i += 1;
+      add_tok(T_NUM, v);
+      continue:;
+    };
+    if: c == '"' {
+      i += 1;
+      p = strpool_len;
+      cnt = 0;
+      strpool_len += 1;
+      while: src[i] != '"' {
+        if: i >= srclen { fail(E_STRLIT); };
+        if: strpool_len >= MAX_STR - 2 { fail(E_LIMIT); };
+        if: src[i] == '\\' {
+          i = lex_escape(i + 1, &cell);
+          v = cell;
+        } else: {
+          v = src[i];
+          i += 1;
+        };
+        strpool[strpool_len] = v;
+        strpool_len += 1;
+        cnt += 1;
+      };
+      strpool[p] = cnt;
+      i += 1;
+      add_tok(T_STR, p);
+      continue:;
+    };
+    t = two_char_tok(c, src[i + 1]);
+    if: t {
+      i += 2;
+      add_tok(t, 0);
+      continue:;
+    };
+    if: is_single_tok(c) {
+      i += 1;
+      add_tok(c, 0);
+      continue:;
+    };
+    fail(E_CHAR);
+  };
+  add_tok(T_EOF, 0);
+}
+
+# ---------------------------------------------------------------------- #
+#  AST                                                                   #
+# ---------------------------------------------------------------------- #
+
+func: mk(kind, a, b, c, d) {
+  let: n(nd_n);
+  if: n >= MAX_ND - NODE_SIZE { fail(E_LIMIT); };
+  nd[n] = kind;
+  nd[n + 1] = a;
+  nd[n + 2] = b;
+  nd[n + 3] = c;
+  nd[n + 4] = d;
+  nd[n + 5] = 0;
+  nd_n += NODE_SIZE;
+  return: n;
+}
+
+# appends node (or chain) n to the list whose head/tail are in *hp/*tp #
+func: list_add(hp, tp, n) {
+  if: n == 0 { return:; };
+  if: *tp { nd[*tp + 5] = n; } else: { *hp = n; };
+  *tp = n;
+  while: nd[*tp + 5] { *tp = nd[*tp + 5]; };
+}
+
+# ---------------------------------------------------------------------- #
+#  parser                                                                #
+# ---------------------------------------------------------------------- #
+
+func: peek() { return: tk_k[pos]; }
+
+func: accept(k) {
+  if: peek() == k {
+    pos += 1;
+    return: 1;
+  };
+  return: 0;
+}
+
+func: expect(k) {
+  if: peek() == k { pos += 1; } else: { fail(E_EXPECT); };
+}
+
+func: parse_block() {
+  let: l;
+  expect('{');
+  l = parse_stmts();
+  expect('}');
+  return: l;
+}
+
+func: parse_stmts() {
+  let: head(0), tail(0), k;
+  while: 1 {
+    k = peek();
+    if: k == '}' || k == T_EOF { break:; };
+    list_add(&head, &tail, parse_stmt());
+  };
+  return: head;
+}
+
+func: parse_stmt() {
+  let: k(peek()), e, c, b, init, cond, step;
+  if: k == K_LET || k == K_STATIC || k == K_FINAL {
+    pos += 1;
+    return: parse_decls(k);
+  };
+  if: k == K_CONSTEXPR {
+    pos += 1;
+    return: parse_consts();
+  };
+  if: k == K_FUNC {
+    pos += 1;
+    return: parse_func();
+  };
+  if: k == K_RETURN {
+    pos += 1;
+    if: accept(';') { return: mk(N_RET, 0, 0, 0, 0); };
+    e = parse_expr();
+    expect(';');
+    return: mk(N_RET, e, 0, 0, 0);
+  };
+  if: k == K_BREAK || k == K_CONTINUE {
+    pos += 1;
+    expect(';');
+    if: k == K_BREAK { return: mk(N_BREAK, 0, 0, 0, 0); };
+    return: mk(N_CONT, 0, 0, 0, 0);
+  };
+  if: k == K_WHILE {
+    pos += 1;
+    c = parse_expr();
+    b = parse_block();
+    expect(';');
+    return: mk(N_WHILE, c, b, 0, 0);
+  };
+  if: k == K_FOR {
+    pos += 1;
+    init = parse_block();
+    cond = parse_block();
+    step = parse_block();
+    b = parse_block();
+    expect(';');
+    return: mk(N_FOR, init, cond, step, b);
+  };
+  if: k == K_REPEAT {
+    pos += 1;
+    return: parse_repeat();
+  };
+  if: k == K_ALIAS || k == K_NAMESPACE || k == K_IMPORT || k == K_WEAK ||
+      k == K_EXPORT || k == K_STRUCT { fail(E_UNSUPPORTED); };
+  e = parse_expr();
+  expect(';');
+  return: mk(N_EXPR, e, 0, 0, 0);
+}
+
+# let: / static: / final: declarations (keyword already consumed).
+  N_LET.b (size): -1 = scalar, 0 = array of the initializer's length,
+  > 0 = node of the size expression (evaluated by alloc_var) #
+func: parse_decls(kw) {
+  let: head(0), tail(0), name, size, init, flags(F_LET), ih, it, p, n, i;
+  if: kw == K_STATIC { flags = F_STATIC; };
+  if: kw == K_FINAL { flags = F_FINAL; };
+  while: 1 {
+    if: peek() != T_IDENT { fail(E_IDENT); };
+    name = tk_v[pos];
+    pos += 1;
+    size = -1;
+    init = 0;
+    if: accept('[') {
+      size = 0;
+      if: peek() != ']' { size = parse_expr(); };
+      expect(']');
+    };
+    if: peek() == '@' { fail(E_UNSUPPORTED); };
+    if: accept('(') {
+      if: size >= 0 {
+        ih = 0;
+        it = 0;
+        if: peek() == T_STR {
+          p = tk_v[pos];
+          pos += 1;
+          n = strpool[p];
+          i = 0;
+          while: i < n {
+            list_add(&ih, &it, mk(N_NUM, strpool[p + 1 + i], 0, 0, 0));
+            i += 1;
+          };
+          list_add(&ih, &it, mk(N_NUM, 0, 0, 0, 0));
+        } else: {
+          if: accept('[') == 0 { fail(E_ARRINIT); };
+          while: peek() != ']' && peek() != T_EOF {
+            list_add(&ih, &it, parse_expr());
+            if: accept(',') == 0 { break:; };
+          };
+          expect(']');
+          if: ih == 0 { fail(E_ARRINIT); };
+        };
+        init = ih;
+      } else: {
+        init = parse_expr();
+      };
+      expect(')');
+    } else: {
+      if: size == 0 { fail(E_ARRSIZE); };
+      if: flags == F_FINAL { fail(E_FINALINIT); };
+    };
+    list_add(&head, &tail, mk(N_LET, name, size, init, flags));
+    if: accept(',') { continue:; };
+    expect(';');
+    break:;
+  };
+  return: head;
+}
+
+func: parse_consts() {
+  let: head(0), tail(0), name, e;
+  while: 1 {
+    if: peek() != T_IDENT { fail(E_IDENT); };
+    name = tk_v[pos];
+    pos += 1;
+    if: peek() == '{' { fail(E_UNSUPPORTED); };
+    expect('(');
+    e = parse_expr();
+    expect(')');
+    list_add(&head, &tail, mk(N_CONST, name, e, 0, 0));
+    if: accept(',') { continue:; };
+    expect(';');
+    break:;
+  };
+  return: head;
+}
+
+func: parse_func() {
+  let: name, ph(0), pt(0), np(0), body;
+  if: peek() != T_IDENT { fail(E_IDENT); };
+  name = tk_v[pos];
+  pos += 1;
+  expect('(');
+  if: peek() != ')' {
+    while: 1 {
+      if: peek() != T_IDENT { fail(E_IDENT); };
+      list_add(&ph, &pt, mk(N_VAR, tk_v[pos], 0, 0, 0));
+      pos += 1;
+      np += 1;
+      if: peek() == '@' { fail(E_UNSUPPORTED); };
+      if: accept(',') { continue:; };
+      break:;
+    };
+  };
+  expect(')');
+  if: peek() == '@' || peek() == ',' { fail(E_UNSUPPORTED); };
+  body = parse_block();
+  return: mk(N_FUNC, name, ph, body, np);
+}
+
+# repeat: e;  /  repeat: i(init), body;  /  repeat: i(init), N, body;
+  all forms are desugared into N_FOR #
+func: parse_repeat() {
+  let: first(parse_expr()), second, body, name, init, cond, step;
+  if: accept(';') {
+    return: mk(N_FOR, 0, mk(N_EXPR, mk(N_NUM, 1, 0, 0, 0), 0, 0, 0), 0,
+               mk(N_EXPR, first, 0, 0, 0));
+  };
+  expect(',');
+  if: nd[first] != N_CALL || nd[first + 3] != 1 { fail(E_REPEAT); };
+  name = nd[first + 1];
+  init = mk(N_LET, name, -1, nd[first + 2], F_LET);
+  nd[nd[first + 2] + 5] = 0;
+  second = parse_expr();
+  step = mk(N_EXPR, mk(N_ASSIGN, '+', mk(N_VAR, name, 0, 0, 0), mk(N_NUM, 1, 0, 0, 0), 0), 0, 0, 0);
+  if: accept(';') {
+    cond = mk(N_EXPR, mk(N_NUM, 1, 0, 0, 0), 0, 0, 0);
+    return: mk(N_FOR, init, cond, step, mk(N_EXPR, second, 0, 0, 0));
+  };
+  expect(',');
+  body = parse_expr();
+  expect(';');
+  cond = mk(N_EXPR, mk(N_BIN, '<', mk(N_VAR, name, 0, 0, 0), second, 0), 0, 0, 0);
+  return: mk(N_FOR, init, cond, step, mk(N_EXPR, body, 0, 0, 0));
+}
+
+func: parse_expr() {
+  let: l(parse_or()), k(peek()), op(-1), r;
+  if: k == '=' { op = 0; };
+  if: k == T_ADDEQ { op = '+'; };
+  if: k == T_SUBEQ { op = '-'; };
+  if: k == T_MULEQ { op = '*'; };
+  if: k == T_DIVEQ { op = '/'; };
+  if: k == T_MODEQ { op = '%'; };
+  if: op < 0 { return: l; };
+  pos += 1;
+  r = parse_expr();
+  return: mk(N_ASSIGN, op, l, r, 0);
+}
+
+func: parse_or() {
+  let: l(parse_and()), r;
+  while: peek() == T_OROR {
+    pos += 1;
+    r = parse_and();
+    l = mk(N_BIN, T_OROR, l, r, 0);
+  };
+  return: l;
+}
+
+func: parse_and() {
+  let: l(parse_cmp()), r;
+  while: peek() == T_ANDAND {
+    pos += 1;
+    r = parse_cmp();
+    l = mk(N_BIN, T_ANDAND, l, r, 0);
+  };
+  return: l;
+}
+
+func: parse_cmp() {
+  let: l(parse_add()), r, k;
+  while: 1 {
+    k = peek();
+    if: k == T_EQ2 || k == T_NE || k == '<' || k == T_LE || k == '>' || k == T_GE {
+      pos += 1;
+      r = parse_add();
+      l = mk(N_BIN, k, l, r, 0);
+    } else: {
+      break:;
+    };
+  };
+  return: l;
+}
+
+func: parse_add() {
+  let: l(parse_mul()), r, k;
+  while: 1 {
+    k = peek();
+    if: k == '+' || k == '-' {
+      pos += 1;
+      r = parse_mul();
+      l = mk(N_BIN, k, l, r, 0);
+    } else: {
+      break:;
+    };
+  };
+  return: l;
+}
+
+func: parse_mul() {
+  let: l(parse_unary()), r, k;
+  while: 1 {
+    k = peek();
+    if: k == '*' || k == '/' || k == '%' {
+      pos += 1;
+      r = parse_unary();
+      l = mk(N_BIN, k, l, r, 0);
+    } else: {
+      break:;
+    };
+  };
+  return: l;
+}
+
+func: parse_unary() {
+  let: k(peek()), op(0), e;
+  if: k == '-' { op = U_NEG; };
+  if: k == '!' { op = U_NOT; };
+  if: k == '&' { op = U_REF; };
+  if: k == '*' { op = U_DEREF; };
+  if: op == 0 { return: parse_postfix(); };
+  pos += 1;
+  e = parse_unary();
+  return: mk(N_UN, op, e, 0, 0);
+}
+
+# e[i] is *(&e + i) #
+func: parse_postfix() {
+  let: e(parse_primary()), i;
+  while: accept('[') {
+    i = parse_expr();
+    expect(']');
+    # d = 1 marks the node as written with [] (used by the final check) #
+    e = mk(N_UN, U_DEREF, mk(N_BIN, '+', mk(N_UN, U_REF, e, 0, 0), i, 0), 0, 1);
+  };
+  if: peek() == '@' || peek() == '.' { fail(E_UNSUPPORTED); };
+  return: e;
+}
+
+func: parse_primary() {
+  let: k(peek()), v, e, h(0), t(0), n(0), name;
+  if: k == T_NUM {
+    v = tk_v[pos];
+    pos += 1;
+    return: mk(N_NUM, v, 0, 0, 0);
+  };
+  if: k == T_IDENT {
+    name = tk_v[pos];
+    pos += 1;
+    if: peek() == '$' { fail(E_UNSUPPORTED); };
+    if: accept('(') {
+      if: peek() != ')' {
+        while: 1 {
+          list_add(&h, &t, parse_expr());
+          n += 1;
+          if: accept(',') { continue:; };
+          break:;
+        };
+      };
+      expect(')');
+      return: mk(N_CALL, name, h, n, 0);
+    };
+    return: mk(N_VAR, name, 0, 0, 0);
+  };
+  if: k == '(' {
+    pos += 1;
+    e = parse_expr();
+    expect(')');
+    return: e;
+  };
+  if: k == K_IF {
+    pos += 1;
+    return: parse_if();
+  };
+  if: k == '{' {
+    pos += 1;
+    e = parse_stmts();
+    expect('}');
+    return: mk(N_BLOCK, e, 0, 0, 0);
+  };
+  if: k == K_STRUCT { fail(E_UNSUPPORTED); };
+  return: fail(E_SYNTAX);
+}
+
+# after "if:" #
+func: parse_if() {
+  let: c(parse_expr()), th(parse_block()), el(0), he(0);
+  if: accept(K_ELSE) {
+    he = 1;
+    if: accept(K_IF) {
+      el = mk(N_EXPR, parse_if(), 0, 0, 0);
+    } else: {
+      el = parse_block();
+    };
+  };
+  return: mk(N_IF, c, th, el, he);
+}
+
+# ---------------------------------------------------------------------- #
+#  static analysis helpers                                               #
+# ---------------------------------------------------------------------- #
+
+# does the statement list contain "return: expr;" (nested functions and
+  static initializers excluded) #
+func: sr_list(l) {
+  while: l {
+    if: sr_stmt(l) { return: 1; };
+    l = nd[l + 5];
+  };
+  return: 0;
+}
+
+func: sr_elist(l) {
+  while: l {
+    if: sr_expr(l) { return: 1; };
+    l = nd[l + 5];
+  };
+  return: 0;
+}
+
+func: sr_stmt(s) {
+  let: k(nd[s]);
+  if: k == N_RET { return: nd[s + 1] != 0; };
+  if: k == N_EXPR { return: sr_expr(nd[s + 1]); };
+  if: k == N_LET {
+    if: nd[s + 4] == F_STATIC { return: 0; };
+    if: nd[s + 2] >= 0 { return: sr_elist(nd[s + 3]); };
+    return: sr_expr(nd[s + 3]);
+  };
+  if: k == N_WHILE { return: sr_expr(nd[s + 1]) || sr_list(nd[s + 2]); };
+  if: k == N_FOR {
+    return: sr_list(nd[s + 1]) || sr_list(nd[s + 2]) || sr_list(nd[s + 3]) || sr_list(nd[s + 4]);
+  };
+  return: 0;
+}
+
+func: sr_expr(e) {
+  let: k;
+  if: e == 0 { return: 0; };
+  k = nd[e];
+  if: k == N_CALL { return: sr_elist(nd[e + 2]); };
+  if: k == N_UN { return: sr_expr(nd[e + 2]); };
+  if: k == N_BIN || k == N_ASSIGN { return: sr_expr(nd[e + 2]) || sr_expr(nd[e + 3]); };
+  if: k == N_IF { return: sr_expr(nd[e + 1]) || sr_list(nd[e + 2]) || sr_list(nd[e + 3]); };
+  if: k == N_BLOCK { return: sr_list(nd[e + 1]); };
+  return: 0;
+}
+
+# does the statement list always end with "return: expr;" #
+func: ret_ok(l) {
+  let: k, e;
+  if: l == 0 { return: 0; };
+  while: nd[l + 5] { l = nd[l + 5]; };
+  k = nd[l];
+  if: k == N_RET { return: nd[l + 1] != 0; };
+  if: k == N_EXPR {
+    e = nd[l + 1];
+    if: nd[e] == N_IF { return: nd[e + 4] && ret_ok(nd[e + 2]) && ret_ok(nd[e + 3]); };
+    if: nd[e] == N_BLOCK { return: ret_ok(nd[e + 1]); };
+  };
+  return: 0;
+}
+
+# ---------------------------------------------------------------------- #
+#  symbol table (block scoped, per-name binding chains)                  #
+# ---------------------------------------------------------------------- #
+
+func: scope_push() {
+  if: scope_sp >= MAX_SCOPE - 1 { fail(E_LIMIT); };
+  scope_stk[scope_sp] = sym_n;
+  scope_sp += 1;
+}
+
+func: scope_pop() {
+  let: base;
+  scope_sp -= 1;
+  base = scope_stk[scope_sp];
+  while: sym_n > base {
+    sym_n -= 1;
+    nm_top[sym_name[sym_n]] = sym_prev[sym_n];
+  };
+}
+
+func: declare(name, kind, a, b, c) {
+  let: t(nm_top[name]), s(sym_n);
+  if: s >= MAX_SYM - 1 { fail(E_LIMIT); };
+  if: t >= scope_stk[scope_sp - 1] { fail(E_DUP); };
+  sym_name[s] = name;
+  sym_kind[s] = kind;
+  sym_a[s] = a;
+  sym_b[s] = b;
+  sym_c[s] = c;
+  sym_owner[s] = cur_owner;
+  sym_prev[s] = t;
+  nm_top[name] = s;
+  sym_n += 1;
+  return: s;
+}
+
+func: new_label() {
+  nlabel += 1;
+  return: nlabel;
+}
+
+# hoisting: declares everything defined directly in the statement list.
+  addresses of variables are set in the second pass, after the names of
+  every constexpr are known (array sizes may use them) #
+func: predeclare(l, is_root) {
+  let: s(l), k;
+  while: s {
+    k = nd[s];
+    if: k == N_LET {
+      if: nd[s + 4] == F_STATIC || is_root {
+        declare(nd[s + 1], S_GLOBAL, 0, 0, nd[s + 4]);
+      } else: {
+        declare(nd[s + 1], S_LOCAL, 0, 0, nd[s + 4]);
+      };
+    };
+    if: k == N_FUNC {
+      declare(nd[s + 1], S_FUNC, new_label(), nd[s + 4], sr_list(nd[s + 3]));
+    };
+    if: k == N_CONST {
+      declare(nd[s + 1], S_CONST, 0, 0, nd[s + 2]);
+    };
+    s = nd[s + 5];
+  };
+  s = l;
+  while: s {
+    if: nd[s] == N_CONST { const_value(nm_top[nd[s + 1]]); };
+    if: nd[s] == N_LET { alloc_var(s); };
+    s = nd[s + 5];
+  };
+}
+
+func: list_len(l) {
+  let: n(0);
+  while: l {
+    n += 1;
+    l = nd[l + 5];
+  };
+  return: n;
+}
+
+# size and address of the variable declared by N_LET node n #
+func: alloc_var(n) {
+  let: s(nm_top[nd[n + 1]]), b(nd[n + 2]), sz(1), cnt;
+  if: b >= 0 {
+    cnt = list_len(nd[n + 3]);
+    sz = cnt;
+    if: b > 0 { sz = ceval(b); };
+    if: sz <= 0 { fail(E_ARRSIZE); };
+    if: cnt > sz { fail(E_ARRLEN); };
+  };
+  if: sym_kind[s] == S_GLOBAL {
+    if: sz > INT_MAX - GLOBAL_BASE - nglobals { fail(E_ARRSIZE); };
+    sym_a[s] = GLOBAL_BASE + nglobals;
+    nglobals += sz;
+  } else: {
+    if: sz > INT_MAX - frame_next { fail(E_ARRSIZE); };
+    sym_a[s] = frame_next;
+    frame_next += sz;
+  };
+}
+
+# constexpr evaluation. sym_a: 0 = not yet, 1 = evaluating, 2 = done #
+func: const_value(s) {
+  let: v;
+  if: sym_a[s] == 2 { return: sym_b[s]; };
+  if: sym_a[s] == 1 { fail(E_CONSTCYCLE); };
+  sym_a[s] = 1;
+  v = ceval(sym_c[s]);
+  sym_a[s] = 2;
+  sym_b[s] = v;
+  return: v;
+}
+
+# a < b without the overflow of a - b near the 64-bit bounds #
+func: lt(a, b) {
+  if: a < 0 && b >= 0 { return: 1; };
+  if: a >= 0 && b < 0 { return: 0; };
+  return: a - b < 0;
+}
+
+func: ceval(e) {
+  let: k(nd[e]), op, a, b, s;
+  if: k == N_NUM { return: nd[e + 1]; };
+  if: k == N_VAR {
+    s = nm_top[nd[e + 1]];
+    if: s >= 0 && sym_kind[s] == S_CONST { return: const_value(s); };
+    return: fail(E_CONSTEXPR);
+  };
+  if: k == N_UN {
+    op = nd[e + 1];
+    a = ceval(nd[e + 2]);
+    if: op == U_NEG { return: -a; };
+    if: op == U_NOT { return: !a; };
+    return: fail(E_CONSTEXPR);
+  };
+  if: k == N_BIN {
+    op = nd[e + 1];
+    a = ceval(nd[e + 2]);
+    if: op == T_ANDAND && a == 0 { return: 0; };
+    if: op == T_OROR && a != 0 { return: 1; };
+    b = ceval(nd[e + 3]);
+    if: op == '+' { return: a + b; };
+    if: op == '-' { return: a - b; };
+    if: op == '*' { return: a * b; };
+    if: op == '/' || op == '%' {
+      if: b == 0 { fail(E_CONSTDIV); };
+      if: op == '/' { return: a / b; };
+      return: a % b;
+    };
+    if: op == T_EQ2 { return: a == b; };
+    if: op == T_NE { return: a != b; };
+    if: op == '<' { return: lt(a, b); };
+    if: op == T_LE { return: !lt(b, a); };
+    if: op == '>' { return: lt(b, a); };
+    if: op == T_GE { return: !lt(a, b); };
+    if: op == T_ANDAND { return: a && b; };
+    if: op == T_OROR { return: a || b; };
+  };
+  return: fail(E_CONSTEXPR);
+}
+
+# ---------------------------------------------------------------------- #
+#  code generation                                                       #
+#                                                                        #
+#  heap[1] = FP, heap[2] = SP (frame stack top), heap[3] = alloc pointer #
+#  frame: FP+0 = saved FP, FP+1.. = params, then locals                  #
+#  "depth" = number of temporaries on the data stack in this function    #
+# ---------------------------------------------------------------------- #
+
+func: emit(op, a) {
+  if: ins_n >= MAX_INS - 1 { fail(E_LIMIT); };
+  ins_op[ins_n] = op;
+  ins_arg[ins_n] = a;
+  ins_n += 1;
+}
+
+func: emit_fp_addr(off) {
+  emit(O_PUSH, R_FP);
+  emit(O_LOAD, 0);
+  if: off != 0 {
+    emit(O_PUSH, off);
+    emit(O_ADD, 0);
+  };
+}
+
+# stack: a1 .. an  ->  (empty). returns the index of the frame-size push #
+func: emit_prologue(np) {
+  let: fix, i;
+  emit(O_PUSH, R_SP);
+  emit(O_LOAD, 0);
+  emit(O_DUP, 0);
+  emit(O_PUSH, R_FP);
+  emit(O_LOAD, 0);
+  emit(O_STORE, 0);
+  emit(O_DUP, 0);
+  emit(O_PUSH, R_FP);
+  emit(O_SWAP, 0);
+  emit(O_STORE, 0);
+  fix = ins_n;
+  emit(O_PUSH, 0);
+  emit(O_ADD, 0);
+  emit(O_PUSH, R_SP);
+  emit(O_SWAP, 0);
+  emit(O_STORE, 0);
+  i = np;
+  while: i >= 1 {
+    emit_fp_addr(i);
+    emit(O_SWAP, 0);
+    emit(O_STORE, 0);
+    i -= 1;
+  };
+  return: fix;
+}
+
+func: emit_epilogue() {
+  emit(O_PUSH, R_SP);
+  emit(O_PUSH, R_FP);
+  emit(O_LOAD, 0);
+  emit(O_STORE, 0);
+  emit(O_PUSH, R_FP);
+  emit(O_PUSH, R_FP);
+  emit(O_LOAD, 0);
+  emit(O_LOAD, 0);
+  emit(O_STORE, 0);
+  emit(O_RET, 0);
+}
+
+func: emit_pops(n) {
+  while: n > 0 {
+    emit(O_POP, 0);
+    n -= 1;
+  };
+}
+
+func: arith_op(op) {
+  if: op == '+' { return: O_ADD; };
+  if: op == '-' { return: O_SUB; };
+  if: op == '*' { return: O_MUL; };
+  if: op == '/' { return: O_DIV; };
+  if: op == '%' { return: O_MOD; };
+  return: fail(E_INTERNAL);
+}
+
+func: is_cmp(op) {
+  return: op == T_EQ2 || op == T_NE || op == '<' || op == T_LE || op == '>' || op == T_GE;
+}
+
+# symbol for a variable name used as a place (address) #
+func: lookup_place(name) {
+  let: s(nm_top[name]), k;
+  if: s < 0 { fail(E_UNDEF); };
+  k = sym_kind[s];
+  if: k == S_FUNC { fail(E_NOTFUNC); };
+  if: k == S_CONST { fail(E_LVALUE); };
+  if: k == S_LOCAL && sym_owner[s] != cur_owner { fail(E_OUTER); };
+  return: s;
+}
+
+func: gen_sym_addr(s) {
+  if: sym_kind[s] == S_LOCAL {
+    emit_fp_addr(sym_a[s]);
+  } else: {
+    emit(O_PUSH, sym_a[s]);
+  };
+  depth += 1;
+}
+
+# pushes the address of an lvalue #
+func: gen_addr(e) {
+  let: k(nd[e]);
+  if: k == N_VAR {
+    gen_sym_addr(lookup_place(nd[e + 1]));
+    return:;
+  };
+  if: k == N_UN && nd[e + 1] == U_DEREF {
+    gen_val(nd[e + 2]);
+    return:;
+  };
+  fail(E_LVALUE);
+}
+
+# value required #
+func: gen_val(e) {
+  if: gen_expr(e, 0) == 0 { fail(E_VOID); };
+}
+
+func: drop(r, dis) {
+  if: r && dis {
+    emit(O_POP, 0);
+    depth -= 1;
+    return: 0;
+  };
+  return: r;
+}
+
+# generates e. dis = 1: the value is not needed.
+  returns 1 if a value was pushed (depth is updated accordingly) #
+# can e be folded at compile time (literals / constexpr only, no 0 division) #
+func: is_const(e) {
+  let: k(nd[e]), s, op;
+  if: k == N_NUM { return: 1; };
+  if: k == N_VAR {
+    s = nm_top[nd[e + 1]];
+    return: s >= 0 && sym_kind[s] == S_CONST;
+  };
+  if: k == N_UN { return: (nd[e + 1] == U_NEG || nd[e + 1] == U_NOT) && is_const(nd[e + 2]); };
+  if: k == N_BIN {
+    op = nd[e + 1];
+    if: is_const(nd[e + 2]) == 0 || is_const(nd[e + 3]) == 0 { return: 0; };
+    if: op == '/' || op == '%' { return: ceval(nd[e + 3]) != 0; };
+    return: 1;
+  };
+  return: 0;
+}
+
+func: gen_expr(e, dis) {
+  let: k(nd[e]), s;
+  if: (k == N_UN || k == N_BIN) && is_const(e) {
+    if: dis { return: 0; };
+    emit(O_PUSH, ceval(e));
+    depth += 1;
+    return: 1;
+  };
+  if: k == N_NUM {
+    if: dis { return: 0; };
+    emit(O_PUSH, nd[e + 1]);
+    depth += 1;
+    return: 1;
+  };
+  if: k == N_VAR {
+    s = nm_top[nd[e + 1]];
+    if: s >= 0 && sym_kind[s] == S_CONST {
+      if: dis { return: 0; };
+      emit(O_PUSH, sym_b[s]);
+      depth += 1;
+      return: 1;
+    };
+    gen_addr(e);
+    emit(O_LOAD, 0);
+    return: drop(1, dis);
+  };
+  if: k == N_CALL { return: drop(gen_call(e), dis); };
+  if: k == N_UN { return: drop(gen_un(e), dis); };
+  if: k == N_BIN { return: drop(gen_bin(e), dis); };
+  if: k == N_ASSIGN { return: gen_assign(e, dis); };
+  if: k == N_IF { return: gen_if(e, dis); };
+  if: k == N_BLOCK { return: gen_scoped_list(nd[e + 1], dis); };
+  return: fail(E_INTERNAL);
+}
+
+func: gen_un(e) {
+  let: op(nd[e + 1]), x(nd[e + 2]), lt, le;
+  if: op == U_NEG {
+    if: nd[x] == N_NUM {
+      emit(O_PUSH, -nd[x + 1]);
+      depth += 1;
+      return: 1;
+    };
+    gen_val(x);
+    emit(O_PUSH, -1);
+    emit(O_MUL, 0);
+    return: 1;
+  };
+  if: op == U_NOT {
+    gen_val(x);
+    lt = new_label();
+    le = new_label();
+    emit(O_JZ, lt);
+    emit(O_PUSH, 0);
+    emit(O_JMP, le);
+    emit(O_LABEL, lt);
+    emit(O_PUSH, 1);
+    emit(O_LABEL, le);
+    return: 1;
+  };
+  if: op == U_REF {
+    gen_addr(x);
+    return: 1;
+  };
+  gen_val(x);
+  emit(O_LOAD, 0);
+  return: 1;
+}
+
+# jumps to lf when e is false, falls through when e is true #
+func: gen_cond(e, lf) {
+  let: k(nd[e]), op, lt;
+  if: is_const(e) {
+    if: ceval(e) == 0 { emit(O_JMP, lf); };
+    return:;
+  };
+  if: k == N_BIN {
+    op = nd[e + 1];
+    if: op == T_ANDAND {
+      gen_cond(nd[e + 2], lf);
+      gen_cond(nd[e + 3], lf);
+      return:;
+    };
+    if: is_cmp(op) {
+      gen_val(nd[e + 2]);
+      gen_val(nd[e + 3]);
+      if: op == '>' || op == T_LE { emit(O_SWAP, 0); };
+      emit(O_SUB, 0);
+      depth -= 2;
+      if: op == T_NE {
+        emit(O_JZ, lf);
+        return:;
+      };
+      if: op == T_GE || op == T_LE {
+        emit(O_JN, lf);
+        return:;
+      };
+      lt = new_label();
+      if: op == T_EQ2 { emit(O_JZ, lt); } else: { emit(O_JN, lt); };
+      emit(O_JMP, lf);
+      emit(O_LABEL, lt);
+      return:;
+    };
+  };
+  if: k == N_UN && nd[e + 1] == U_NOT {
+    gen_val(nd[e + 2]);
+    depth -= 1;
+    lt = new_label();
+    emit(O_JZ, lt);
+    emit(O_JMP, lf);
+    emit(O_LABEL, lt);
+    return:;
+  };
+  gen_val(e);
+  emit(O_JZ, lf);
+  depth -= 1;
+}
+
+func: gen_bin(e) {
+  let: op(nd[e + 1]), lf, le, lt;
+  if: op == T_OROR {
+    lf = new_label();
+    le = new_label();
+    lt = new_label();
+    gen_val(nd[e + 2]);
+    emit(O_JZ, lt);
+    emit(O_PUSH, 1);
+    emit(O_JMP, le);
+    emit(O_LABEL, lt);
+    depth -= 1;
+    gen_val(nd[e + 3]);
+    emit(O_JZ, lf);
+    emit(O_PUSH, 1);
+    emit(O_JMP, le);
+    emit(O_LABEL, lf);
+    emit(O_PUSH, 0);
+    emit(O_LABEL, le);
+    return: 1;
+  };
+  if: op == T_ANDAND || is_cmp(op) {
+    lf = new_label();
+    le = new_label();
+    gen_cond(e, lf);
+    emit(O_PUSH, 1);
+    emit(O_JMP, le);
+    emit(O_LABEL, lf);
+    emit(O_PUSH, 0);
+    emit(O_LABEL, le);
+    depth += 1;
+    return: 1;
+  };
+  gen_val(nd[e + 2]);
+  gen_val(nd[e + 3]);
+  emit(arith_op(op), 0);
+  depth -= 1;
+  return: 1;
+}
+
+func: gen_assign(e, dis) {
+  let: op(nd[e + 1]), l(nd[e + 2]), s, b;
+  # arr[i] is parsed as *(&arr + i): look through it to find a final array #
+  b = l;
+  if: nd[b] == N_UN && nd[b + 1] == U_DEREF && nd[b + 4] == 1 {
+    b = nd[nd[b + 2] + 2];
+    if: nd[b] == N_UN && nd[b + 1] == U_REF { b = nd[b + 2]; };
+  };
+  if: nd[b] == N_VAR {
+    s = nm_top[nd[b + 1]];
+    if: s >= 0 && (sym_kind[s] == S_LOCAL || sym_kind[s] == S_GLOBAL) && sym_c[s] == F_FINAL { fail(E_FINAL); };
+  };
+  gen_addr(l);
+  if: op != 0 {
+    emit(O_DUP, 0);
+    emit(O_LOAD, 0);
+    depth += 1;
+  };
+  gen_val(nd[e + 3]);
+  if: op != 0 {
+    emit(arith_op(op), 0);
+    depth -= 1;
+  };
+  if: dis {
+    emit(O_STORE, 0);
+    depth -= 2;
+    return: 0;
+  };
+  emit(O_COPY, 1);
+  emit(O_COPY, 1);
+  emit(O_STORE, 0);
+  emit(O_SLIDE, 1);
+  depth -= 1;
+  return: 1;
+}
+
+func: gen_if(e, dis) {
+  let: lf(new_label()), la(new_label()), lb, d0, r1, r2, both;
+  gen_cond(nd[e + 1], lf);
+  d0 = depth;
+  r1 = gen_scoped_list(nd[e + 2], dis);
+  if: nd[e + 4] == 0 {
+    emit_pops(r1);
+    depth = d0;
+    emit(O_LABEL, lf);
+    return: 0;
+  };
+  emit(O_JMP, la);
+  emit(O_LABEL, lf);
+  depth = d0;
+  r2 = gen_scoped_list(nd[e + 3], dis);
+  both = r1 && r2;
+  if: r2 && both == 0 { emit(O_POP, 0); };
+  if: r1 && both == 0 {
+    lb = new_label();
+    emit(O_JMP, lb);
+    emit(O_LABEL, la);
+    emit(O_POP, 0);
+    emit(O_LABEL, lb);
+  } else: {
+    emit(O_LABEL, la);
+  };
+  depth = d0 + both;
+  return: both;
+}
+
+# statement list in a new block scope. the value of the last expression
+  statement is the value of the list #
+func: gen_scoped_list(l, dis) {
+  let: r;
+  scope_push();
+  predeclare(l, 0);
+  r = gen_list(l, dis);
+  scope_pop();
+  return: r;
+}
+
+func: gen_list(l, dis) {
+  let: r(0);
+  while: l {
+    r = 0;
+    if: nd[l + 5] == 0 && nd[l] == N_EXPR {
+      r = gen_expr(nd[l + 1], dis);
+    } else: {
+      gen_stmt(l);
+    };
+    l = nd[l + 5];
+  };
+  return: r;
+}
+
+func: gen_call(e) {
+  let: name(nd[e + 1]), a(nd[e + 2]), argc(nd[e + 3]), s;
+  if: name >= B_PUTI && name <= B_EXIT { return: gen_builtin(name, a, argc); };
+  s = nm_top[name];
+  if: s < 0 { fail(E_UNDEF); };
+  if: sym_kind[s] != S_FUNC { fail(E_NOTFUNC); };
+  if: sym_b[s] != argc { fail(E_ARGC); };
+  while: a {
+    gen_val(a);
+    a = nd[a + 5];
+  };
+  emit(O_CALL, sym_a[s]);
+  depth -= argc;
+  depth += sym_c[s];
+  return: sym_c[s];
+}
+
+func: gen_builtin(name, a, argc) {
+  let: need(1);
+  if: name == B_GETI || name == B_GETC || name == B_EXIT { need = 0; };
+  if: argc != need { fail(E_ARGC); };
+  if: need { gen_val(a); };
+  if: name == B_PUTI {
+    emit(O_DUP, 0);
+    emit(O_OUTN, 0);
+    return: 1;
+  };
+  if: name == B_PUTC {
+    emit(O_DUP, 0);
+    emit(O_OUTC, 0);
+    return: 1;
+  };
+  if: name == B_GETI || name == B_GETC {
+    emit(O_PUSH, R_TMP);
+    if: name == B_GETI { emit(O_INN, 0); } else: { emit(O_INC, 0); };
+    emit(O_PUSH, R_TMP);
+    emit(O_LOAD, 0);
+    depth += 1;
+    return: 1;
+  };
+  if: name == B_ALLOC {
+    emit(O_PUSH, R_HP);
+    emit(O_LOAD, 0);
+    emit(O_SWAP, 0);
+    emit(O_COPY, 1);
+    emit(O_ADD, 0);
+    emit(O_PUSH, R_HP);
+    emit(O_SWAP, 0);
+    emit(O_STORE, 0);
+    return: 1;
+  };
+  if: name == B_EXIT {
+    emit(O_END, 0);
+    return: 0;
+  };
+  if: name == B_FREE {
+    emit(O_POP, 0);
+    emit(O_PUSH, 0);
+    return: 1;
+  };
+  if: name == B_TRACE {
+    emit(O_PUSH, -10);
+    emit(O_SWAP, 0);
+    emit(O_STORE, 0);
+    depth -= 1;
+    return: 0;
+  };
+  emit(O_DUP, 0);
+  if: name == B_ASSERT { emit(O_PUSH, -11); };
+  if: name == B_ASSERT_NOT { emit(O_PUSH, -12); };
+  if: name == B_CLOG { emit(O_PUSH, -13); };
+  emit(O_SWAP, 0);
+  emit(O_STORE, 0);
+  return: 1;
+}
+
+func: gen_stmt(s) {
+  let: k(nd[s]), lc, lb;
+  if: k == N_EXPR {
+    gen_expr(nd[s + 1], 1);
+    return:;
+  };
+  if: k == N_LET {
+    gen_let(s);
+    return:;
+  };
+  if: k == N_FUNC {
+    gen_func(s);
+    return:;
+  };
+  if: k == N_CONST { return:; };
+  if: k == N_RET {
+    gen_ret(s);
+    return:;
+  };
+  if: k == N_BREAK || k == N_CONT {
+    if: loop_sp <= loop_base { fail(E_LOOP); };
+    emit_pops(depth - loop_dep[loop_sp - 1]);
+    if: k == N_BREAK { emit(O_JMP, loop_brk[loop_sp - 1]); } else: { emit(O_JMP, loop_cont[loop_sp - 1]); };
+    return:;
+  };
+  if: (k == N_WHILE || k == N_FOR) && scope_sp == 1 { fail(E_LOOPCTX); };
+  if: k == N_WHILE {
+    lc = new_label();
+    lb = new_label();
+    loop_push(lb, lc);
+    emit(O_LABEL, lc);
+    gen_cond(nd[s + 1], lb);
+    gen_scoped_list(nd[s + 2], 1);
+    emit(O_JMP, lc);
+    emit(O_LABEL, lb);
+    loop_sp -= 1;
+    return:;
+  };
+  if: k == N_FOR {
+    gen_for(s);
+    return:;
+  };
+  fail(E_INTERNAL);
+}
+
+func: loop_push(lb, lc) {
+  if: loop_sp >= MAX_LOOP - 1 { fail(E_LIMIT); };
+  loop_brk[loop_sp] = lb;
+  loop_cont[loop_sp] = lc;
+  loop_dep[loop_sp] = depth;
+  loop_sp += 1;
+}
+
+func: gen_for(s) {
+  let: ltop(new_label()), lc(new_label()), lb(new_label()), cond(nd[s + 2]);
+  scope_push();
+  predeclare(nd[s + 1], 0);
+  gen_list(nd[s + 1], 1);
+  loop_push(lb, lc);
+  emit(O_LABEL, ltop);
+  if: cond && nd[cond + 5] == 0 && nd[cond] == N_EXPR {
+    gen_cond(nd[cond + 1], lb);
+  } else: {
+    if: gen_scoped_list(cond, 0) == 0 { fail(E_VOID); };
+    emit(O_JZ, lb);
+    depth -= 1;
+  };
+  gen_scoped_list(nd[s + 4], 1);
+  emit(O_LABEL, lc);
+  gen_scoped_list(nd[s + 3], 1);
+  emit(O_JMP, ltop);
+  emit(O_LABEL, lb);
+  loop_sp -= 1;
+  scope_pop();
+}
+
+func: gen_ret(s) {
+  let: e(nd[s + 1]);
+  if: cur_ret < 0 { fail(E_RETCTX); };
+  if: e {
+    if: cur_ret == 0 { fail(E_RETTYPE); };
+    gen_val(e);
+    if: depth > 1 { emit(O_SLIDE, depth - 1); };
+    emit_epilogue();
+    depth -= 1;
+    return:;
+  };
+  if: cur_ret == 1 { fail(E_RETTYPE); };
+  emit_pops(depth);
+  emit_epilogue();
+}
+
+# stores the initializer of a variable / array.
+  b: N_LET.b (< 0 = scalar, otherwise an array whose initializer is a list) #
+func: gen_init_store(s, b, init) {
+  let: i(0);
+  if: b < 0 {
+    gen_sym_addr(s);
+    gen_val(init);
+    emit(O_STORE, 0);
+    depth -= 2;
+    return:;
+  };
+  while: init {
+    gen_sym_addr(s);
+    if: i > 0 {
+      emit(O_PUSH, i);
+      emit(O_ADD, 0);
+    };
+    gen_val(init);
+    emit(O_STORE, 0);
+    depth -= 2;
+    i += 1;
+    init = nd[init + 5];
+  };
+}
+
+func: gen_let(n) {
+  let: s(nm_top[nd[n + 1]]), init(nd[n + 3]), skip, lab, fix,
+       o_owner, o_depth, o_frame, o_ret, o_lb;
+  if: init == 0 { return:; };
+  if: nd[n + 4] != F_STATIC {
+    gen_init_store(s, nd[n + 2], init);
+    return:;
+  };
+  # static: the initializer becomes a subroutine called before __main #
+  skip = new_label();
+  lab = new_label();
+  emit(O_JMP, skip);
+  emit(O_LABEL, lab);
+  o_owner = cur_owner;
+  o_depth = depth;
+  o_frame = frame_next;
+  o_ret = cur_ret;
+  o_lb = loop_base;
+  owner_cnt += 1;
+  cur_owner = owner_cnt;
+  depth = 0;
+  frame_next = 1;
+  cur_ret = -1;
+  loop_base = loop_sp;
+  fix = emit_prologue(0);
+  gen_init_store(s, nd[n + 2], init);
+  emit_epilogue();
+  ins_arg[fix] = frame_next;
+  cur_owner = o_owner;
+  depth = o_depth;
+  frame_next = o_frame;
+  cur_ret = o_ret;
+  loop_base = o_lb;
+  emit(O_LABEL, skip);
+  if: sinit_n >= MAX_SINIT - 1 { fail(E_LIMIT); };
+  sinit[sinit_n] = lab;
+  sinit_key[sinit_n] = n;
+  sinit_n += 1;
+}
+
+func: gen_func(n) {
+  let: s(nm_top[nd[n + 1]]), np(nd[n + 4]), body(nd[n + 3]), p, i, skip, fix,
+       o_owner, o_depth, o_frame, o_ret, o_lb;
+  skip = new_label();
+  emit(O_JMP, skip);
+  emit(O_LABEL, sym_a[s]);
+  o_owner = cur_owner;
+  o_depth = depth;
+  o_frame = frame_next;
+  o_ret = cur_ret;
+  o_lb = loop_base;
+  owner_cnt += 1;
+  cur_owner = owner_cnt;
+  depth = 0;
+  frame_next = 1 + np;
+  cur_ret = sym_c[s];
+  loop_base = loop_sp;
+  fix = emit_prologue(np);
+  scope_push();
+  p = nd[n + 2];
+  i = 1;
+  while: p {
+    declare(nd[p + 1], S_LOCAL, i, -1, F_LET);
+    i += 1;
+    p = nd[p + 5];
+  };
+  predeclare(body, 0);
+  gen_list(body, 1);
+  if: cur_ret {
+    if: ret_ok(body) == 0 { fail(E_RETTYPE); };
+  } else: {
+    emit_epilogue();
+  };
+  ins_arg[fix] = frame_next;
+  scope_pop();
+  cur_owner = o_owner;
+  depth = o_depth;
+  frame_next = o_frame;
+  cur_ret = o_ret;
+  loop_base = o_lb;
+  emit(O_LABEL, skip);
+}
+
+# code is emitted in a different order than the source in for: (body before
+  step), so static initializers are sorted back into source order. the N_LET
+  node index follows the source order (an initializer is parsed before its
+  declaration node is made, so inner statics come first as the spec requires) #
+func: sort_sinit() {
+  let: i(1), j, k, l;
+  while: i < sinit_n {
+    k = sinit_key[i];
+    l = sinit[i];
+    j = i - 1;
+    while: j >= 0 && sinit_key[j] > k {
+      sinit_key[j + 1] = sinit_key[j];
+      sinit[j + 1] = sinit[j];
+      j -= 1;
+    };
+    sinit_key[j + 1] = k;
+    sinit[j + 1] = l;
+    i += 1;
+  };
+}
+
+func: compile() {
+  let: lstart(new_label()), lroot(new_label()), fix, s, i(0);
+  emit(O_JMP, lstart);
+  emit(O_LABEL, lroot);
+  owner_cnt = 1;
+  cur_owner = 1;
+  frame_next = 1;
+  cur_ret = -1;
+  depth = 0;
+  fix = emit_prologue(0);
+  scope_push();
+  predeclare(root, 1);
+  gen_list(root, 1);
+  emit_epilogue();
+  ins_arg[fix] = frame_next;
+  s = nm_top[B_MAIN];
+  if: s < 0 || sym_kind[s] != S_FUNC { fail(E_NOMAIN); };
+  if: sym_b[s] != 0 { fail(E_ARGC); };
+  emit(O_LABEL, lstart);
+  emit(O_PUSH, R_FP);
+  emit(O_PUSH, 0);
+  emit(O_STORE, 0);
+  emit(O_PUSH, R_SP);
+  emit(O_PUSH, GLOBAL_BASE + nglobals);
+  emit(O_STORE, 0);
+  emit(O_PUSH, R_HP);
+  emit(O_PUSH, HEAP_BASE);
+  emit(O_STORE, 0);
+  sort_sinit();
+  while: i < sinit_n {
+    emit(O_CALL, sinit[i]);
+    i += 1;
+  };
+  emit(O_CALL, lroot);
+  emit(O_CALL, sym_a[s]);
+  if: sym_c[s] { emit(O_POP, 0); };
+  emit(O_END, 0);
+}
+
+# ---------------------------------------------------------------------- #
+#  Whitespace writer                                                     #
+# ---------------------------------------------------------------------- #
+
+constexpr: CS(32), CT(9), CL(10);
+
+func: w2(a, b) {
+  __putc(a);
+  __putc(b);
+}
+
+func: w3(a, b, c) {
+  __putc(a);
+  __putc(b);
+  __putc(c);
+}
+
+func: out_bits(n) {
+  if: n > 1 { out_bits(n / 2); };
+  if: n % 2 { __putc(CT); } else: { __putc(CS); };
+}
+
+func: out_num(n) {
+  let: k(0);
+  if: n < 0 && -n < 0 {
+    # INT_MIN cannot be negated: sign, then 1 followed by 63 zero bits #
+    w2(CT, CT);
+    while: k < 63 {
+      __putc(CS);
+      k += 1;
+    };
+    __putc(CL);
+    return:;
+  };
+  if: n < 0 {
+    __putc(CT);
+    n = -n;
+  } else: {
+    __putc(CS);
+  };
+  if: n == 0 { __putc(CS); } else: { out_bits(n); };
+  __putc(CL);
+}
+
+func: out_label(l) {
+  out_bits(l);
+  __putc(CL);
+}
+
+func: write_ins(op, a) {
+  if: op == O_PUSH { w2(CS, CS); out_num(a); return:; };
+  if: op == O_DUP { w3(CS, CL, CS); return:; };
+  if: op == O_SWAP { w3(CS, CL, CT); return:; };
+  if: op == O_POP { w3(CS, CL, CL); return:; };
+  if: op == O_COPY { w3(CS, CT, CS); out_num(a); return:; };
+  if: op == O_SLIDE { w3(CS, CT, CL); out_num(a); return:; };
+  if: op == O_ADD { w2(CT, CS); w2(CS, CS); return:; };
+  if: op == O_SUB { w2(CT, CS); w2(CS, CT); return:; };
+  if: op == O_MUL { w2(CT, CS); w2(CS, CL); return:; };
+  if: op == O_DIV { w2(CT, CS); w2(CT, CS); return:; };
+  if: op == O_MOD { w2(CT, CS); w2(CT, CT); return:; };
+  if: op == O_STORE { w3(CT, CT, CS); return:; };
+  if: op == O_LOAD { w3(CT, CT, CT); return:; };
+  if: op == O_LABEL { w3(CL, CS, CS); out_label(a); return:; };
+  if: op == O_CALL { w3(CL, CS, CT); out_label(a); return:; };
+  if: op == O_JMP { w3(CL, CS, CL); out_label(a); return:; };
+  if: op == O_JZ { w3(CL, CT, CS); out_label(a); return:; };
+  if: op == O_JN { w3(CL, CT, CT); out_label(a); return:; };
+  if: op == O_RET { w3(CL, CT, CL); return:; };
+  if: op == O_END { w3(CL, CL, CL); return:; };
+  if: op == O_OUTC { w2(CT, CL); w2(CS, CS); return:; };
+  if: op == O_OUTN { w2(CT, CL); w2(CS, CT); return:; };
+  if: op == O_INC { w2(CT, CL); w2(CT, CS); return:; };
+  if: op == O_INN { w2(CT, CL); w2(CT, CT); return:; };
+}
+
+func: write_out() {
+  let: i(0);
+  while: i < ins_n {
+    write_ins(ins_op[i], ins_arg[i]);
+    i += 1;
+  };
+}
+
+# ---------------------------------------------------------------------- #
+#  main                                                                  #
+# ---------------------------------------------------------------------- #
+
+func: __main() {
+  init_names();
+  read_src();
+  lex();
+  root = parse_stmts();
+  if: peek() != T_EOF { fail(E_STRAY); };
+  compile();
+  write_out();
+}

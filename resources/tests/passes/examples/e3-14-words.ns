@@ -1,0 +1,20 @@
+# getc based tokenizer: reverses each word of a line, counts words #
+let: buf[1000];
+func: is_space(c) { return: c == 32 || c == 10 || c == 9 || c == 0 || c < 0; }
+func: __main() {
+  let: c(__getc()), n(0), words(0);
+  while: c > 0 {
+    if: is_space(c) {
+      if: n > 0 {
+        words += 1;
+        while: n > 0 { n -= 1; __putc(buf[n]); };
+      };
+      __putc(c);
+    } else: {
+      buf[n] = c; n += 1;
+    };
+    c = __getc();
+  };
+  if: n > 0 { words += 1; while: n > 0 { n -= 1; __putc(buf[n]); }; };
+  __puti(words); __putc('\n');
+}

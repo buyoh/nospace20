@@ -1,0 +1,62 @@
+# array sizes given by constexpr expressions #
+let: g[N + 1];                 # N is declared later in the same scope #
+constexpr: N(4);
+
+func: sum(p, n) {
+  let: s(0), i(0);
+  while: i < n {
+    s += *(p + i);
+    i += 1;
+  };
+  return: s;
+}
+
+func: outer() {
+  constexpr: M(3);
+  func: inner() {
+    let: a[M * 2];             # constexpr of the enclosing function #
+    let: i(0);
+    while: i < M * 2 {
+      a[i] = i + 1;
+      i += 1;
+    };
+    return: sum(&a, M * 2);
+  }
+  return: inner();
+}
+
+func: shadow() {
+  let: a[N];                   # the N of this scope (5), not the global N (4) #
+  constexpr: N(5);
+  a[4] = 4;
+  return: a[4];
+}
+
+func: counter() {
+  {
+    constexpr: K(2);
+    static: hits[K]([0, 0]);   # static array in a block #
+    hits[1] += 1;
+    return: hits[1];
+  };
+}
+
+func: __main() {
+  let: i(0);
+  let: part[N]([7, 8]);        # fewer initializers than the size #
+  while: i < N + 1 {
+    g[i] = i * i;
+    i += 1;
+  };
+  __puti(sum(&g, N + 1)); __putc(10);
+  __puti(outer()); __putc(10);
+  counter();
+  __puti(counter()); __putc(10);
+  __puti(part[0] + part[1]); __putc(10);
+  __puti(shadow()); __putc(10);
+  for: { let: buf[N - 1]; let: j(0); } { j < N - 1; } { j += 1; } {
+    buf[j] = j;
+    __puti(buf[j]);
+  };
+  __putc(10);
+}

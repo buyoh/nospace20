@@ -1,0 +1,7 @@
+# static initializers run in source order, before root statements (regression: for step vs body) #
+let: g(__puti(0));
+func: __main() {
+  for: { let: i(0); static: a(__puti(1)); } { static: b(__puti(2)); i < 1; } { static: c(__puti(3)); i += 1; } { static: d(__puti(4)); };
+  static: e({ static: inner(__puti(5)); __puti(6); });
+  __putc(10);
+}
